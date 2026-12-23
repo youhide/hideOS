@@ -362,9 +362,13 @@ fn mount_overlay(spec: &Spec, target: &Path) -> Result<()> {
     // Plain copy-up only. With metacopy, a changed file's upper copy would
     // hold only metadata and point at its lower layer through an xattr, and
     // the output would be a file that does not exist outside this overlay.
+    // A redirect is the same for a renamed directory: none is made, and none
+    // followed. `nofollow` and not `off`, which still follows them where the
+    // overlay module is set to, and that takes the computer's own root: the
+    // mount fails in a container engine that runs without it.
     for (key, value) in [
         ("metacopy", "off"),
-        ("redirect_dir", "off"),
+        ("redirect_dir", "nofollow"),
         ("index", "off"),
     ] {
         rustix::mount::fsconfig_set_string(&fs, key, value).with_context(context)?;
