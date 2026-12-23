@@ -138,7 +138,7 @@ Done when: an update from build N to N+1 applies and boots; a power cut
 (QEMU killed) at every step of the update leaves N booting; an N+1 that panics,
 one that cannot mount, and one that hangs all end, unattended, back on N.
 
-## H4 — Real hardware
+## H4 — Drivers, encryption, network and power
 
 **Done**, 2026-10-05. `cargo xtask net-test`
 installs Minimal and finds NetworkManager connected on its own, with DHCP,

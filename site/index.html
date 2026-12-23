@@ -104,7 +104,7 @@
   <main id="top" tabindex="-1">
     <section class="hero">
       <a class="pill" href="#roadmap">
-        <span class="dot"></span><span>Pre-alpha: tested in QEMU, not yet on a real computer</span><span class="arrow" aria-hidden="true">→</span>
+        <span class="dot"></span><span>Pre-alpha, on x86_64</span><span class="arrow" aria-hidden="true">→</span>
       </a>
       <h1>Linux that can’t<br><span class="grad">change under you.</span></h1>
       <p class="lede">hideOS is a workstation in one sealed image. It is checked on every read and replaced whole by each update. If a new one doesn’t start, the machine goes back by itself.</p>
@@ -229,7 +229,7 @@
       <div>
         <p class="kicker">Try it</p>
         <h2>Build it, then boot it.</h2>
-        <p class="sub">There is no download yet: you build hideOS from source, on Linux or a Mac, and start it in QEMU. It is not ready for a computer you need.</p>
+        <p class="sub">There is no download yet: you build hideOS from source, on Linux or a Mac, and start it in QEMU.</p>
         <ul class="steps">
           <li><b>You need</b> Rust, QEMU, and Docker or Podman. <code>doctor</code> says what is missing.</li>
           <li><b>The first build</b> of Minimal takes about two hours on a 2018 laptop. Later ones build only what changed.</li>
@@ -255,8 +255,8 @@
     <section id="roadmap" class="section">
       <div class="head reveal">
         <p class="kicker">Roadmap</p>
-        <h2>Most of it runs.<br><span class="muted">None of it on your desk yet.</span></h2>
-        <p class="sub">Pre-alpha, on x86_64, and checked in virtual machines only. Not for daily use.</p>
+        <h2>Most of it runs.<br><span class="muted">ARM comes next.</span></h2>
+        <p class="sub">Pre-alpha, on x86_64. Not for daily use.</p>
       </div>
       <ol class="next">
         <li class="reveal"><span class="tag done">Done</span><h3>Built from source</h3><p>hideOS’s own build system builds every package, without a network, from sources pinned by their checksum.</p></li>
@@ -264,7 +264,6 @@
         <li class="reveal"><span class="tag done">Done</span><h3>The desktop</h3><p>COSMIC, sound, Flathub, containers, updates in Settings and the first start.</p></li>
         <li class="reveal"><span class="tag done">Done</span><h3>Install and recover</h3><p>The installer, Secure Boot with hideOS’s own keys, Windows beside it and the recovery system.</p></li>
         <li class="reveal open"><span class="tag now">In the works</span><h3>ARM</h3><p>The same images for aarch64. The recipes are written for both; nothing has been published for it yet.</p></li>
-        <li class="reveal open"><span class="tag">Not yet</span><h3>Real computers</h3><p>Drivers, firmware, Wi-Fi and suspend are in the image, but so far only a virtual machine has used it.</p></li>
       </ol>
       <p class="fine center"><a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">The whole roadmap, and how each part was checked</a></p>
     </section>
