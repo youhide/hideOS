@@ -1,17 +1,18 @@
 # PID 1. Built from its own repository at a release tag, like any upstream:
 # see ARCHITECTURE.md, "Repositories". v0.2.0 brings the hardware watchdog
-# and user managers hideOS asked for (M17, M18).
+# and user managers hideOS asked for (M17, M18); v0.2.1 asks to stop a service
+# that moved itself below its unit's cgroup, as a container engine does.
 [package]
 name = "oxinit"
-version = "0.2.0"
+version = "0.2.1"
 description = "Service manager and PID 1"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/oxinit"
 
 # TLS only: GitHub's archive of the release tag.
 [[source]]
-url = "https://github.com/youhide/oxinit/archive/refs/tags/v0.2.0.tar.gz"
-sha256 = "188e85db00a6930a67d925088776963df8c414bb8dcc4a7008e955e21731c57f"
+url = "https://github.com/youhide/oxinit/archive/refs/tags/v0.2.1.tar.gz"
+sha256 = "6e6e5f1f90e0b685649a2c6561a0adcb363c2aa9d3d80494b10fb72170c23842"
 
 [depends]
 build = ["toolchain", "stage1-rust"]
