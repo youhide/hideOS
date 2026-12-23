@@ -20,12 +20,14 @@ refuses it unless it is signed by a key in its database. hideBoot then
 loads the UKI through the firmware's own `LoadImage`, so the UKI's
 signature is checked the same way.
 
-**The key is a development key.** `cargo xtask image` signs hideBoot and
+**An image you build is signed with a development key.** `cargo xtask image` signs hideBoot and
 the UKI with Debian's "snakeoil" key, which Debian's OVMF ships already
 enrolled, with the private half published so that anyone can sign for it.
 That proves the mechanism — the firmware refuses a changed or unsigned
 kernel image — not who made the image; no machine outside QEMU trusts it.
-Whether hideOS enrolls its own keys or uses shim is still **Proposed**; see
+hideOS also has keys of its own, which the installer, or `hide secureboot
+enroll` later, puts in a firmware that is in setup mode; see
+[Install and recover](Install-and-recover.md) and
 [ARCHITECTURE.md, "Security"](../../ARCHITECTURE.md#security).
 
 `cargo xtask boot --disk --secure-boot` boots with firmware that enforces

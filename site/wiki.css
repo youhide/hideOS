@@ -1,0 +1,125 @@
+/* The wiki's pages, made by crates/xtask/src/wiki.rs, over style.css. hideCore's
+   guide.css with another name: dark as the rest of the site, or light where the
+   system is, in the colors of hideTerm's themes, Dracula and Alucard. */
+.wiki {
+  --text: #dcdcea;
+  --link: var(--cyan);
+  --code-bg: rgba(189, 147, 249, 0.12);
+  --code: #e3d2ff;
+  --block: #14151d;
+  --here: rgba(189, 147, 249, 0.18);
+  --hover: rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-color-scheme: light) {
+  :root { --bg: #fffbeb; }
+  .wiki {
+    --bg: #fffbeb;
+    --card: rgba(31, 31, 31, 0.03);
+    --line: rgba(31, 31, 31, 0.13);
+    --line-2: rgba(31, 31, 31, 0.24);
+    --fg: #1f1f1f;
+    --text: #33322d;
+    --muted: #625e4e;
+    --purple: #644ac9;
+    --cyan: #036a96;
+    --link: #036a96;
+    --code-bg: rgba(100, 74, 201, 0.1);
+    --code: #4b35a3;
+    --block: #f3eedb;
+    --here: rgba(100, 74, 201, 0.14);
+    --hover: rgba(31, 31, 31, 0.06);
+  }
+  .wiki footer { color: var(--muted); }
+  .wiki .skip { color: #fff; }
+  .wiki .menu nav { background: var(--bg); }
+}
+
+.wiki .nav { max-width: none; background: var(--bg); border-bottom: 1px solid var(--line); }
+.wiki .nav::before { content: none; }
+.wiki .nav nav a[aria-current] { color: var(--fg); }
+.wiki .aurora { display: none; }
+.wiki .gh:hover { background: var(--hover); border-color: var(--line-2); }
+
+.layout {
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 56px;
+  max-width: 1080px; margin: 36px auto 0; padding: 0 24px;
+}
+.layout main { max-width: 740px; min-width: 0; outline: 0; }
+
+/* All pages, and the sections of the one that is open */
+.pages { align-self: start; position: sticky; top: 92px; max-height: calc(100vh - 116px); overflow-y: auto; }
+.pages summary { display: none; }
+.pages h2 { margin: 22px 0 6px; padding: 0 10px; font-size: 13px; letter-spacing: 0; line-height: 1.4; color: var(--muted); font-weight: 600; }
+.pages h2:first-child { margin-top: 0; }
+.pages ul { list-style: none; margin: 0; padding: 0; }
+.pages a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--text); font-size: 15px; line-height: 1.4; text-decoration: none; }
+.pages a:hover { background: var(--hover); }
+.pages a[aria-current] { background: var(--here); color: var(--fg); font-weight: 600; }
+.pages a:focus-visible { outline-offset: -2px; }
+.pages .sections { margin: 4px 0 8px 14px; border-left: 1px solid var(--line-2); padding-left: 6px; }
+.pages .sections a { font-size: 14px; color: var(--muted); padding: 4px 8px; }
+.pages .sections a:hover { color: var(--fg); }
+
+/* The text */
+.prose { color: var(--text); font-size: 16.5px; line-height: 1.7; }
+.prose h1 { margin: 0 0 18px; font-size: clamp(32px, 5vw, 42px); line-height: 1.12; letter-spacing: -0.03em; color: var(--fg); }
+.prose h2 { margin: 48px 0 12px; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 700; color: var(--fg); }
+.prose h3 { margin: 32px 0 8px; font-size: 19px; line-height: 1.35; color: var(--fg); }
+.prose :is(h2, h3) { scroll-margin-top: 92px; }
+.prose :is(p, ul, ol) { margin: 0 0 16px; }
+.prose li { margin: 5px 0; }
+.prose :is(ul, ol) { padding-left: 24px; }
+.prose a { color: var(--link); text-underline-offset: 3px; }
+.prose strong { color: var(--fg); font-weight: 600; }
+.prose .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; }
+.prose :is(h2, h3):hover .anchor, .prose .anchor:focus-visible { opacity: 1; }
+.prose code, .edit code { font-variant-ligatures: none; background: var(--code-bg); color: var(--code); overflow-wrap: anywhere; }
+.prose img { height: auto; margin: 24px 0; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.35)); }
+
+.prose pre {
+  margin: 0 0 18px; padding: 14px 18px; overflow-x: auto; border-radius: 12px;
+  background: var(--block); border: 1px solid var(--line); font-size: 14.5px; line-height: 1.6;
+}
+.block {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0 0 18px;
+  border-radius: 12px; background: var(--block); border: 1px solid var(--line);
+}
+.block pre { margin: 0; border: 0; }
+.prose pre code { padding: 0; background: none; color: var(--text); font-size: inherit; overflow-wrap: normal; }
+.block button {
+  align-self: start; margin: 8px 8px 8px 4px; padding: 5px 11px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line-2); background: var(--block); color: var(--muted); font: 500 13px Inter, system-ui, sans-serif;
+}
+.block button:hover { color: var(--fg); }
+
+.prose .table { overflow-x: auto; margin: 0 0 20px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.55; }
+.prose :is(th, td) { padding: 9px 16px 9px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.prose th { color: var(--fg); font-weight: 600; border-bottom-color: var(--line-2); }
+.prose thead:not(:has(th)) { display: none; }
+
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
+.pager a { color: var(--link); font-weight: 600; text-decoration: none; }
+.pager a:hover { text-decoration: underline; }
+.pager span { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.pager .next { margin-left: auto; text-align: right; }
+.edit { margin: 28px 0 0; font-size: 14.5px; }
+.edit { color: var(--muted); }
+.edit a { color: inherit; }
+.wiki footer { margin-top: 72px; max-width: 1080px; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 20px; padding: 0 20px; }
+  .pages { position: static; max-height: none; border: 1px solid var(--line-2); border-radius: 12px; }
+  .pages summary { display: list-item; list-style-position: inside; padding: 12px 16px; cursor: pointer; font-weight: 600; }
+  .pages nav { padding: 0 8px 12px; }
+  .pages a { padding: 9px 10px; }
+  .prose { font-size: 16px; }
+}
+
+@media print {
+  .wiki { --bg: #fff; --text: #000; --fg: #000; }
+  .nav, .pages, .pager, .edit, footer, .block button { display: none; }
+  .layout { display: block; }
+}

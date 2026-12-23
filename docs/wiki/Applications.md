@@ -59,9 +59,20 @@ of reaching around its sandbox.
   `XDG_CURRENT_DESKTOP` is `COSMIC`. Built without its systemd feature,
   whose only use is logging to journald; it logs to stderr.
 
-## `hide shell` (planned)
+## `hide shell`
 
-Not written. The plan is a toolbox-style Podman container sharing the
-user's home and display, with any distribution inside it, for compilers,
-language toolchains and package managers. Podman is not packaged yet. Until
-then, the hideOS image has no compiler, by design: images ship without one.
+Where compilers, language toolchains and package managers go: the image has
+none, by design. [crates/hide/src/shell.rs](../../crates/hide/src/shell.rs)
+runs rootless Podman as the person, toolbox-style.
+
+```sh
+hide shell                  # the container named `default`, made the first time
+hide shell NAME             # another one
+hide shell --remove NAME
+```
+
+The container shares the person's home, display, sound and session bus, the
+host's network and `/dev/dri`, and keeps what is installed in it until it is
+removed. Its image is `image =` in `/usr/lib/hide/shell.conf`, overridden in
+`/etc/hide/shell.conf`. `sudo` in it asks for no password, and is root in the
+container only. `desktop-test` enters one; see [[Testing]].

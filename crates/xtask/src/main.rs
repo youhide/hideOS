@@ -185,7 +185,7 @@ fn usage() -> &'static str {
                                   move E's beta tag to edge's image, or its
                                   stable tag to beta's, once the image's
                                   extensions are published
-    publish-site                  push site/ and the screenshots to gh-pages
+    publish-site                  push site/ and the wiki to gh-pages
     wiki                          render docs/wiki into site/wiki
 "
 }
@@ -5560,7 +5560,7 @@ fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-/// Publishes `site/` and the latest x86_64 screenshot to the `gh-pages`
+/// Publishes `site/`, with the wiki rendered into it, to the `gh-pages`
 /// branch, which GitHub Pages serves. By hand, on purpose: nothing deploys
 /// on push. The branch holds only the built site, one commit per publish,
 /// each naming the main commit it came from.
@@ -5570,9 +5570,8 @@ fn publish_site() -> Result<(), String> {
     // checked in, and each page names the commit it was built from.
     let pages = wiki::generate(&root)?;
     println!("wiki: {pages} pages");
-    // Everything in site/, and the console's picture from docs/images: the
-    // pictures that were looked at and committed, not whatever the last
-    // local run left in target/.
+    // Everything in site/, with the pictures that were looked at and
+    // committed, not whatever the last local run left in target/.
     let script = r#"
 set -eu
 root="$1"
@@ -5588,7 +5587,6 @@ else
 fi
 git -C "$tree" rm -rqf --ignore-unmatch . >/dev/null
 cp -R "$root/site/." "$tree/"
-cp "$root/docs/images/minimal-console.png" "$tree/screenshot.png"
 # Plain files, not a Jekyll site.
 touch "$tree/.nojekyll"
 git -C "$tree" add -A

@@ -3,9 +3,9 @@
 //! The pages are Markdown in `docs/wiki/`, one file per page, `Home.md`
 //! first; they are written in the same commit as the work they describe.
 //! This renders them into `site/wiki/`, in the site's own look
-//! (`site/style.css`), with every page listed beside every page, anchors
-//! on the headings, and a footer naming the commit the page was built
-//! from. `publish-site` runs it, so what is published is what is
+//! (`site/style.css` and `site/wiki.css`), with every page listed beside
+//! every page, anchors on the headings, the pages before and after, and a
+//! line naming the commit the page was built from. `publish-site` runs it, so what is published is what is
 //! committed.
 //!
 //! `site/wiki/` is not checked in. A page names the commit it was built
@@ -197,14 +197,13 @@ fn render(stem: &str, text: &str, names: &BTreeSet<String>, root: &Path) -> Resu
                     classes: Vec::new(),
                     attrs: Vec::new(),
                 }));
-                // The Markdown's own hashes, as the link to the section.
+                events.extend(held);
+                // The link to the section, seen when the pointer is on it.
                 if level != HeadingLevel::H1 {
-                    let hashes = "#".repeat(level as usize);
                     events.push(Event::InlineHtml(CowStr::from(format!(
-                        "<a class=\"h\" href=\"#{id}\" aria-hidden=\"true\" tabindex=\"-1\">{hashes}</a> "
+                        "<a class=\"anchor\" href=\"#{id}\" aria-hidden=\"true\" tabindex=\"-1\">#</a>"
                     ))));
                 }
-                events.extend(held);
                 events.push(Event::End(TagEnd::Heading(level)));
             } else {
                 held.push(event);
@@ -240,7 +239,9 @@ fn render(stem: &str, text: &str, names: &BTreeSet<String>, root: &Path) -> Resu
         // making the page scroll sideways.
         match event {
             Event::Start(Tag::Table(_)) => {
-                events.push(Event::Html(CowStr::from("<div class=\"table-wrap\">\n")));
+                events.push(Event::Html(CowStr::from(
+                    "<div class=\"table\" tabindex=\"0\">\n",
+                )));
                 events.push(event);
             }
             Event::End(TagEnd::Table) => {
@@ -507,10 +508,8 @@ fn escape(text: &str) -> String {
 }
 
 /// The list of pages, with this page's sections under it.
-fn toc_html(current: &Page, order: &[String], pages: &BTreeMap<String, Page>) -> String {
-    let mut html = String::from(
-        "<nav class=\"toc\" aria-label=\"Wiki pages\">\n<p class=\"toc__title\"><span class=\"sig\">$</span>ls wiki/</p>\n<ol class=\"toc__pages\">\n",
-    );
+fn pages_html(current: &Page, order: &[String], pages: &BTreeMap<String, Page>) -> String {
+    let mut html = String::from("<ul>\n");
     for stem in order {
         let Some(page) = pages.get(stem) else {
             continue;
@@ -523,26 +522,49 @@ fn toc_html(current: &Page, order: &[String], pages: &BTreeMap<String, Page>) ->
             escape(&page.title)
         ));
         if here && !page.sections.is_empty() {
-            html.push_str("\n<ol class=\"toc__sections\">\n");
+            html.push_str("\n<ul class=\"sections\">\n");
             for (text, id) in &page.sections {
                 html.push_str(&format!(
                     "<li><a href=\"#{id}\">{}</a></li>\n",
                     escape(text)
                 ));
             }
-            html.push_str("</ol>\n");
+            html.push_str("</ul>\n");
         }
         html.push_str("</li>\n");
     }
-    html.push_str("</ol>\n</nav>");
+    html.push_str("</ul>");
     html
 }
 
-/// A whole page: the site's header, the pages, the page, and a footer that
+/// The pages before and after this one, in the order they are listed.
+fn pager_html(current: &Page, order: &[String], pages: &BTreeMap<String, Page>) -> String {
+    let Some(at) = order.iter().position(|stem| *stem == current.stem) else {
+        return String::new();
+    };
+    let link = |stem: Option<&String>, name: &str, words: &str| {
+        stem.and_then(|stem| pages.get(stem)).map(|page| {
+            format!(
+                "<a class=\"{name}\" rel=\"{name}\" href=\"{}\"><span>{words}</span>{}</a>",
+                href(&page.stem),
+                escape(&page.title)
+            )
+        })
+    };
+    let before = at.checked_sub(1).and_then(|i| order.get(i));
+    [
+        link(before, "prev", "Previous"),
+        link(order.get(at + 1), "next", "Next"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// A whole page: the site's header, the pages, the page, and a line that
 /// says what it was built from. The header's links are the front page's
 /// (site/index.html).
 fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, built: &str) -> String {
-    let toc = toc_html(page, order, pages);
     let title = escape(&page.title);
     let canonical = if page.stem == HOME {
         format!("{SITE}/wiki/")
@@ -550,75 +572,88 @@ fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, buil
         format!("{SITE}/wiki/{}", href(&page.stem))
     };
     let links = "\
-        <a href=\"index.html\" aria-current=\"page\">./wiki</a>\n\
-        <a href=\"https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md\">./architecture</a>\n\
-        <a href=\"https://github.com/youhide/hideOS/blob/main/ROADMAP.md\">./roadmap</a>\n\
-        <a href=\"https://github.com/youhide/hideOS\">./github</a>";
+      <a href=\"../#features\">What it does</a>\n\
+      <a href=\"../#chain\">How it starts</a>\n\
+      <a href=\"../#try\">Try it</a>\n\
+      <a href=\"../#roadmap\">Roadmap</a>\n\
+      <a href=\"index.html\" aria-current=\"true\">Wiki</a>";
     format!(
-        r##"<!doctype html>
+        r##"<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · hideOS wiki</title>
-<meta name="description" content="{summary}">
-<meta name="author" content="Youri Mattar">
-<meta name="theme-color" content="#282a36">
-<link rel="canonical" href="{canonical}">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="icon" href="../favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="stylesheet" href="../style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title} · hideOS wiki</title>
+  <meta name="description" content="{summary}">
+  <meta name="author" content="Youri Mattar">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#16171f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fffbeb" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="{canonical}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="hideOS">
+  <meta property="og:url" content="{canonical}">
+  <meta property="og:title" content="{title} · hideOS wiki">
+  <meta property="og:description" content="{summary}">
+  <meta property="og:image" content="{SITE}/sharing.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../tab-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../tab.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../touch-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../wiki.css">
 </head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
+<body class="wiki">
+  <a class="skip" href="#content">Skip to the text</a>
 
-<header class="nav">
-  <div class="wrap wrap--wide nav__inner">
-    <a class="nav__brand" href="../">~/<span>hideOS</span></a>
-    <nav class="nav__links" aria-label="Project">
+  <header class="nav">
+    <a class="brand" href="../"><img src="../logo.svg" alt="" width="30" height="30">hideOS</a>
+    <nav aria-label="Website">
 {links}
     </nav>
-    <details class="nav__menu">
-      <summary>menu</summary>
-      <nav aria-label="Project">
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav aria-label="Website">
 {links}
       </nav>
     </details>
-  </div>
-</header>
+    <a class="gh" href="{REPOSITORY}">GitHub</a>
+  </header>
 
-<div class="wrap wrap--wide wiki">
-  <details class="wiki__toc wiki__toc--compact">
-    <summary>wiki/ <b>{title}</b></summary>
-{toc}
-  </details>
-  <aside class="wiki__toc wiki__toc--side">
-{toc}
-  </aside>
-  <main id="main" class="wiki__page">
-    <p class="prompt muted"><span class="prompt__sign">$</span>cat wiki/{stem}.md</p>
-    <article class="prose">
-{body}    </article>
-  </main>
-</div>
-
-<footer class="footer">
-  <div class="wrap wrap--wide">
-    <div class="footer__card">
-      <div class="footer__accent"></div>
-      <div class="footer__body">
-        <p># built from commit {built}. source: <a href="{REPOSITORY}/blob/main/{SOURCE}/{stem}.md">{SOURCE}/{stem}.md</a>.</p>
-        <p># the wiki changes in the same commit as the work it describes; where it and <a href="{REPOSITORY}/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
-        <p>hideOS is open source under MIT or Apache-2.0, by <a href="https://youhide.com.br">youhide</a>.</p>
-      </div>
-    </div>
+  <div class="layout">
+    <details class="pages" open>
+      <summary>All pages</summary>
+      <nav aria-label="Wiki">
+{list}
+      </nav>
+    </details>
+    <main id="content" tabindex="-1">
+      <article class="prose">
+{body}      </article>
+      <nav class="pager" aria-label="Previous and next page">{pager}</nav>
+      <p class="edit">Built from commit {built}. <a href="{REPOSITORY}/blob/main/{SOURCE}/{stem}.md">This page on GitHub</a>. Where the wiki and <a href="{REPOSITORY}/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+    </main>
   </div>
-</footer>
+
+  <footer>
+    <div class="brand"><img src="../logo.svg" alt="" width="24" height="24">hideOS</div>
+    <p>Free and open source, MIT or Apache-2.0, by <a href="https://github.com/youhide">youhide</a>.</p>
+    <nav aria-label="Elsewhere">
+      <a href="{REPOSITORY}">GitHub</a>
+      <a href="{REPOSITORY}/issues">Issues</a>
+      <a href="https://youhide.github.io/hideTerm/">hideTerm</a>
+      <a href="https://youhide.github.io/hideCore/">hideCore</a>
+      <a href="https://youhide.github.io/hideGit/">hideGit</a>
+    </nav>
+  </footer>
+
+  <script src="../wiki.js" defer></script>
 </body>
 </html>
 "##,
         summary = escape(&page.summary),
+        list = pages_html(page, order, pages),
+        pager = pager_html(page, order, pages),
         stem = page.stem,
         body = page.body,
     )
@@ -697,9 +732,12 @@ mod tests {
         );
         assert!(
             page.body
-                .contains("<h2 id=\"a-section\"><a class=\"h\" href=\"#a-section\"")
+                .contains("<h2 id=\"a-section\">A section<a class=\"anchor\" href=\"#a-section\"")
         );
-        assert!(page.body.contains("<div class=\"table-wrap\">\n<table>"));
+        assert!(
+            page.body
+                .contains("<div class=\"table\" tabindex=\"0\">\n<table>")
+        );
     }
 
     #[test]
