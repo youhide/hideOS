@@ -6,7 +6,7 @@
 > carried in a signed unified kernel image, so the kernel boots that image
 > and no other. Updates replace the image whole, and a failed update rolls
 > back by itself. oxinit, written in Rust, is PID 1. Pre-alpha, by Youri
-> Mattar (youhide).
+> Mattar (youHide).
 
 Status as of December 2026: hideOS Minimal and hideOS Workstation build from
 source with hideOS's own build system, hideforge, install from hideOS's own
