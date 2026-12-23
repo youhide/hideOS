@@ -5,9 +5,10 @@ description = "Compression library"
 license = "Zlib"
 homepage = "https://zlib.net"
 
-# TLS only: the release signature is not checked yet.
+# TLS only: the release signature is not checked yet. From GitHub, the same
+# archive: zlib.net keeps only the newest version at its address.
 [[source]]
-url = "https://zlib.net/zlib-1.3.2.tar.xz"
+url = "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.xz"
 sha256 = "d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3"
 
 [depends]
