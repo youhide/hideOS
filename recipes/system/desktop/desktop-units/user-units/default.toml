@@ -5,4 +5,4 @@
 
 [unit]
 description = "The session's services"
-wants       = ["oxlogd", "pipewire", "wireplumber", "pipewire-pulse"]
+wants       = ["oxlogd", "pipewire", "wireplumber", "pipewire-pulse", "oo7"]

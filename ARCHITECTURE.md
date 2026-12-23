@@ -456,6 +456,26 @@ The image is for the system. Users do not install into it.
   and the ssh client it runs. They are built without X11 and draw with
   OpenGL ES, as Mesa here has no Vulkan drivers.
 
+### Passwords and tokens
+
+**oo7 is the Secret Service**, the D-Bus interface through which programs
+keep passwords; hideGit keeps its GitHub token there, and without one it can
+only say that it has nowhere to. The others that provide it bring a desktop
+with them: gnome-keyring and its prompts are GNOME's, KWallet is KDE's, and
+KeePassXC is a Qt application the person has to open first. oo7 is a daemon
+in Rust and a PAM module, and reads the files gnome-keyring leaves.
+
+- **It opens with the login.** `pam_oo7` takes the password typed at the
+  login screen and the daemon, a unit of `oxinit --user`, opens the store
+  with it. On disk the store is encrypted, in `~/.local/share/keyrings`.
+- **A password changed through PAM changes the store's too**, with the
+  session open. One changed around PAM, by writing `/etc/shadow`, does not:
+  the store stays closed until it is given the old one. Whatever comes to
+  change passwords in hideOS has to go through PAM, with `pam_oo7` in its
+  stack.
+- **No login without a password opens it.** hideOS has no such login today,
+  and no program that asks for the store's password.
+
 ### The shell
 
 **zsh is the login shell**, as on macOS. Not fish, although fish 4 is Rust:
@@ -508,6 +528,7 @@ allows it.
 | ~~elogind~~              | Replaced by hidelogin in H8 — see [hidelogin](#hidelogin) | done |
 | dbus-daemon              | The session and system bus                       | `busd` when it is ready   |
 | PipeWire + WirePlumber   | Audio and screen capture                         | —                         |
+| oo7                      | Passwords and tokens — see [Passwords and tokens](#passwords-and-tokens) | —  |
 | zsh, bash                | Login shell, and `/bin/sh` for scripts — see [The shell](#the-shell) | —           |
 | NetworkManager + iwd     | Networking; COSMIC's applet talks to NM          | —                         |
 | polkit                   | Authorization for COSMIC Settings                | —                         |
@@ -631,8 +652,8 @@ These belong in the oxinit repository, not here. They are listed so the two
 roadmaps stay in step.
 
 - ~~**Per-user service management.**~~ Done (oxinit M18): `start-cosmic`
-  runs `oxinit --user` beside cosmic-session, and PipeWire, WirePlumber and
-  pipewire-pulse are its units in `/usr/lib/oxinit/user-units`, their output
+  runs `oxinit --user` beside cosmic-session, and PipeWire, WirePlumber,
+  pipewire-pulse and oo7 are its units in `/usr/lib/oxinit/user-units`, their output
   in `~/.local/state/oxinit/log`. Still open there: one manager per session
   rather than per person, and no way to hand a running manager a variable
   the session sets later, such as `WAYLAND_DISPLAY` — the portals are

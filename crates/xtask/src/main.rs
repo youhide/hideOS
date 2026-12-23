@@ -2013,6 +2013,23 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             &out,
         );
 
+        // The password store, open: pam_oo7 took the password typed at the
+        // greeter to the daemon the person's oxinit runs.
+        let out = guest.run(
+            "setopt nonomatch; \
+             for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${p#/proc/}; done 2>/dev/null; \
+             envs=(\"${(@0)$(</proc/$comp/environ)}\"); \
+             ( USERNAME=hide; env -i $envs dbus-send --session --print-reply --dest=org.freedesktop.secrets \
+             /org/freedesktop/secrets/aliases/default org.freedesktop.DBus.Properties.Get \
+             string:org.freedesktop.Secret.Collection string:Locked 2>&1 )",
+            minute,
+        )?;
+        check(
+            "the person's password store opened with the login",
+            out.contains("boolean false"),
+            &out,
+        );
+
         // `hide shell`, as the person, from a small image the test picks:
         // a container sharing the home, entered, a command run in it.
         let out = guest.run(

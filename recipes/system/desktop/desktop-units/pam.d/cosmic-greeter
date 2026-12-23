@@ -1,9 +1,15 @@
 # Logins from the greeter, and the greeter's own session. pam_hidelogin
 # registers each with hidelogin as a session on the seat, which is how the
-# compositor gets the GPU and the input devices.
+# compositor gets the GPU and the input devices. pam_oo7 opens the person's
+# password store with the password typed here: after pam_hidelogin, which
+# makes the runtime directory it needs, and optional, since a store that
+# does not open must not keep anyone out.
 auth      required  pam_unix.so
+auth      optional  pam_oo7.so
 account   required  pam_unix.so
 password  required  pam_unix.so sha512 shadow
+password  optional  pam_oo7.so
 session   required  pam_unix.so
 session   required  pam_env.so
 session   optional  pam_hidelogin.so
+session   optional  pam_oo7.so auto_start

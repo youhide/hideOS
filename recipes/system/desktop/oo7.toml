@@ -1,0 +1,33 @@
+# The person's password store: org.freedesktop.secrets on the session bus,
+# where hideGit and any other program keep tokens. The daemon is a unit of
+# the person's oxinit; the PAM module, in the login's stack, hands it the
+# password that was typed, so the store opens with the login and follows a
+# password changed through PAM. See ARCHITECTURE.md, "Passwords and tokens".
+[package]
+name = "oo7"
+version = "0.7.3"
+description = "The Secret Service: programs' passwords, encrypted with the login's"
+license = "MIT"
+homepage = "https://github.com/linux-credentials/oo7"
+
+# TLS only: GitHub's archive of the release tag.
+[[source]]
+url = "https://github.com/linux-credentials/oo7/archive/refs/tags/0.7.3.tar.gz"
+sha256 = "d9b17f6e6d9b546d63c8df8d2179be9e69bcc87f0aba055556c9269944883403"
+
+[depends]
+build = ["toolchain", "stage1-rust", "linux-pam"]
+run = ["glibc", "gcc", "dbus", "linux-pam"]
+
+[build]
+vendor = "cargo"
+# Without the parts for KDE: its prompts, and importing a KWallet. The
+# module starts oo7-daemon-login, which holds the password until the daemon
+# is up, from /usr/libexec.
+script = """
+cargo build --release --frozen --package oo7-daemon --package oo7-pam \\
+    --no-default-features --features oo7-daemon/gnome_native_crypto
+install -Dm755 -t /usr/libexec target/release/oo7-daemon target/release/oo7-daemon-login
+install -Dm755 target/release/libpam_oo7.so /usr/lib/security/pam_oo7.so
+install -Dm644 -t /usr/share/licenses/oo7 LICENSE
+"""

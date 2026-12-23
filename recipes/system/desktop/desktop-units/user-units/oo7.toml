@@ -1,0 +1,12 @@
+# The person's password store, opened with the password pam_oo7 took at the
+# login. Started with the session, not by D-Bus when first asked: the
+# password waits two minutes for it.
+[unit]
+description = "Passwords and tokens"
+after       = ["oxlogd"]
+
+[service]
+exec        = "/usr/libexec/oo7-daemon"
+restart     = "on-failure"
+restart-sec = "1s"
+output      = "log"
