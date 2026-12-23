@@ -1,4 +1,4 @@
-// hideOS's website: a little motion. The page is whole without it.
+// hideOS's website: a little motion, and the stars. The page is whole without it.
 document.documentElement.classList.add("js");
 
 const nav = document.querySelector(".nav");
@@ -33,11 +33,13 @@ document.querySelectorAll(".card").forEach((card) =>
   }),
 );
 
-// On a phone the links are a menu: it closes when one is chosen, or on Escape.
-const menu = document.querySelector(".menu");
-menu.addEventListener("click", (e) => e.target.closest("a") && (menu.open = false));
-menu.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !menu.open) return;
-  menu.open = false;
-  menu.querySelector("summary").focus();
-});
+// How many stars, when GitHub answers.
+fetch("https://api.github.com/repos/youhide/hideOS")
+  .then((r) => (r.ok ? r.json() : Promise.reject()))
+  .then((repo) => {
+    if (!repo.stargazers_count) return;
+    const el = document.querySelector("[data-stars]");
+    el.textContent = `★ ${repo.stargazers_count.toLocaleString()}`;
+    el.hidden = false;
+  })
+  .catch(() => {});

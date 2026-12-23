@@ -32,7 +32,6 @@
   }
   .wiki footer { color: var(--muted); }
   .wiki .skip { color: #fff; }
-  .wiki .menu nav { background: var(--bg); }
 }
 
 .wiki .nav { max-width: none; background: var(--bg); border-bottom: 1px solid var(--line); }
