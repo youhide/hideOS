@@ -18,6 +18,10 @@ if [ -e /sysroot ]; then echo "FAIL: /sysroot exists in a target build"; exit 1;
 [ "$SYSROOT" = / ] || { echo "FAIL: SYSROOT=$SYSROOT"; exit 1; }
 [ "$(hostname)" = hideforge ] || { echo "FAIL: hostname"; exit 1; }
 [ "$(ls /sys/class/net 2>/dev/null)" = "" ] || true
+# As every configure does. In a /dev anybody may write to, the kernel refuses
+# it to a root that is not the computer's, whose nodes are somebody else's.
+echo probe > /dev/null || { echo "FAIL: cannot write to /dev/null"; exit 1; }
+echo probe > /dev/shm/probe || { echo "FAIL: cannot write to /dev/shm"; exit 1; }
 echo scratch > /tmp/not-in-output
 mkdir -p /usr/share/selftest
 echo "made in stage 1" > /usr/share/selftest/result

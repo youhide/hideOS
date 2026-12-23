@@ -283,6 +283,11 @@ fn enter_target_root(spec: &Spec) -> Result<()> {
         "tmpfs",
         MountFlags::NOSUID | MountFlags::NOEXEC,
     )?;
+    // Not the 1777 a tmpfs starts with: where anybody may write, the kernel
+    // opens for `>` only what is the caller's or the folder's owner's
+    // (fs.protected_regular), and in a container engine without the
+    // computer's root the nodes are neither.
+    fs::set_permissions(&dev, fs::Permissions::from_mode(0o755))?;
     for node in ["null", "zero", "full", "random", "urandom", "tty"] {
         let target = dev.join(node);
         fs::write(&target, b"")?;
