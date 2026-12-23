@@ -1,0 +1,202 @@
+Without the X11 backend: hideOS has no X11, and with it the program links
+libxcb and libxkbcommon-x11. The lock file only loses the packages that
+backend brought. Not needed once hideGit has a feature of its own for this.
+
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -47,7 +47,7 @@
+ gpui = "=0.3.0"
+ # The X11 and Wayland backends are opt-in: without them a Linux build starts
+ # headless and never opens a window.
+-gpui_platform = { version = "=0.3.0", features = ["x11", "wayland", "font-kit"] }
++gpui_platform = { version = "=0.3.0", features = ["wayland", "font-kit"] }
+ # The filesystem watcher behind automatic status refresh. Debounced: an editor
+ # save is several events, and a `git` command is hundreds.
+ notify-debouncer-full = "0.6"
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -121,19 +121,6 @@
+ ]
+ 
+ [[package]]
+-name = "ahash"
+-version = "0.8.12"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75"
+-dependencies = [
+- "cfg-if",
+- "const-random",
+- "once_cell",
+- "version_check",
+- "zerocopy",
+-]
+-
+-[[package]]
+ name = "aho-corasick"
+ version = "1.1.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -252,12 +239,6 @@
+ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+ 
+ [[package]]
+-name = "as-raw-xcb-connection"
+-version = "1.0.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "175571dd1d178ced59193a6fc02dde1b972eb0bc56c892cde9beeceac5bf0f6b"
+-
+-[[package]]
+ name = "as-slice"
+ version = "0.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1164,25 +1145,6 @@
+ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+ 
+ [[package]]
+-name = "const-random"
+-version = "0.1.20"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d38d4bb3e79c716fd0330d8da84171b0135e59e01076e99f22b75a64c56e952c"
+-dependencies = [
+- "const-random-macro",
+-]
+-
+-[[package]]
+-name = "const-random-macro"
+-version = "0.1.18"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d66bb491e9fc48cb3fed9d57df886880a751d540d645ebc86b6d9d35b8fa8457"
+-dependencies = [
+- "getrandom 0.4.3",
+- "tiny-keccak",
+-]
+-
+-[[package]]
+ name = "convert_case"
+ version = "0.10.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -2355,16 +2317,6 @@
+ ]
+ 
+ [[package]]
+-name = "gethostname"
+-version = "1.1.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8"
+-dependencies = [
+- "rustix",
+- "windows-link 0.2.1",
+-]
+-
+-[[package]]
+ name = "getrandom"
+ version = "0.2.17"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3588,7 +3540,6 @@
+  "accesskit",
+  "accesskit_unix",
+  "anyhow",
+- "as-raw-xcb-connection",
+  "ashpd 0.13.13",
+  "bytemuck",
+  "calloop",
+@@ -3617,10 +3568,7 @@
+  "wayland-protocols",
+  "wayland-protocols-plasma",
+  "wayland-protocols-wlr",
+- "x11rb",
+  "xkbcommon",
+- "zed-scap",
+- "zed-xim",
+ ]
+ 
+ [[package]]
+@@ -7812,15 +7760,6 @@
+ ]
+ 
+ [[package]]
+-name = "tiny-keccak"
+-version = "2.0.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2c9d3793400a45f954c52e73d068316d76b6f4e36977e3fcebb13a2721e80237"
+-dependencies = [
+- "crunchy",
+-]
+-
+-[[package]]
+ name = "tiny-skia"
+ version = "0.12.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -9465,26 +9404,6 @@
+ ]
+ 
+ [[package]]
+-name = "x11rb"
+-version = "0.13.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
+-dependencies = [
+- "as-raw-xcb-connection",
+- "gethostname",
+- "libc",
+- "rustix",
+- "x11rb-protocol",
+- "xcursor",
+-]
+-
+-[[package]]
+-name = "x11rb-protocol"
+-version = "0.13.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+-
+-[[package]]
+ name = "xcb"
+ version = "1.7.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -9508,7 +9427,6 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8d66ca9352cbd4eecbbc40871d8a11b4ac8107cfc528a6e14d7c19c69d0e1ac9"
+ dependencies = [
+- "as-raw-xcb-connection",
+  "libc",
+  "memmap2",
+  "xkeysym",
+@@ -9811,38 +9729,6 @@
+ ]
+ 
+ [[package]]
+-name = "zed-xim"
+-version = "0.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3dc92e83160e7754e56e465c4859734da70b01b4f47f33339ada5fa2f27af0cf"
+-dependencies = [
+- "ahash",
+- "hashbrown 0.14.5",
+- "log",
+- "x11rb",
+- "zed-xim-ctext",
+- "zed-xim-parser",
+-]
+-
+-[[package]]
+-name = "zed-xim-ctext"
+-version = "0.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b072c7a07c47f1c1867d654ae92de34089343f8f59627c083a8e9313fdebeb93"
+-dependencies = [
+- "encoding_rs",
+-]
+-
+-[[package]]
+-name = "zed-xim-parser"
+-version = "0.3.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "7b566e80ae6f9f91310138a094e57664ad37915c165f8bff497dbd30cb22539d"
+-dependencies = [
+- "bitflags 2.13.2",
+-]
+-
+-[[package]]
+ name = "zeno"
+ version = "0.3.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"

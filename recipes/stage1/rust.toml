@@ -4,7 +4,7 @@
 # docs/HIDEFORGE.md, "What is not bootstrapped from source".
 [package]
 name = "stage1-rust"
-version = "1.99.0"
+version = "1.100.1"
 description = "Rust compiler and cargo, upstream binaries (temporary)"
 license = "MIT OR Apache-2.0"
 homepage = "https://www.rust-lang.org"
@@ -12,38 +12,38 @@ stage = 1
 
 # All six: checked against the SHA-256 static.rust-lang.org publishes.
 [[source]]
-url = "https://static.rust-lang.org/dist/rustc-1.99.0-x86_64-unknown-linux-gnu.tar.xz"
-sha256 = "77171ba2a0345fdf2abc4fedda55d6de078dae7a68527c28be8c77dcc9604bd5"
+url = "https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e"
 dest = "rustc"
 arch = "x86_64"
 
 [[source]]
-url = "https://static.rust-lang.org/dist/cargo-1.99.0-x86_64-unknown-linux-gnu.tar.xz"
-sha256 = "d7674918d28093097614cd9728b6ca60db9ea3038f640f0bd1e9a4188c7568ce"
+url = "https://static.rust-lang.org/dist/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638"
 dest = "cargo"
 arch = "x86_64"
 
 [[source]]
-url = "https://static.rust-lang.org/dist/rust-std-1.99.0-x86_64-unknown-linux-gnu.tar.xz"
-sha256 = "3e58dff2d0b72196b5ea4e90536e174d400de88564a52694686b81e091169933"
+url = "https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1"
 dest = "rust-std"
 arch = "x86_64"
 
 [[source]]
-url = "https://static.rust-lang.org/dist/rustc-1.99.0-aarch64-unknown-linux-gnu.tar.xz"
-sha256 = "89c0f1a3a44df63c95e5d5f2ba093d0a12c5f5f57f8635f8a7a0ce50cf86600e"
+url = "https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40"
 dest = "rustc"
 arch = "aarch64"
 
 [[source]]
-url = "https://static.rust-lang.org/dist/cargo-1.99.0-aarch64-unknown-linux-gnu.tar.xz"
-sha256 = "113229fcc16cc1ba004923a4cc275fbf3281dafaaf8b97269f9c00189d497fd4"
+url = "https://static.rust-lang.org/dist/cargo-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9"
 dest = "cargo"
 arch = "aarch64"
 
 [[source]]
-url = "https://static.rust-lang.org/dist/rust-std-1.99.0-aarch64-unknown-linux-gnu.tar.xz"
-sha256 = "1cf7e2ef58ed1cfa6f1adea18e155cbf254c1951f39e5f5e3376879f55fd64a4"
+url = "https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26"
 dest = "rust-std"
 arch = "aarch64"
 

@@ -1,0 +1,28 @@
+# The Workstation's Git client. It runs `git` for everything it does to a
+# repository, and git runs ssh for remotes over it.
+[package]
+name = "hidegit"
+version = "0.2.3"
+description = "hideGit, a desktop Git client"
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/youhide/hideGit"
+
+[[source]]
+url = "https://github.com/youhide/hideGit/archive/refs/tags/v0.2.3.tar.gz"
+sha256 = "741ae98e5979358957e3e6adfb276c1d3e8d688b400085cd85b7c91811dfa499"
+
+[depends]
+build = ["toolchain", "stage1-rust", "libxkbcommon", "wayland", "fontconfig", "freetype"]
+# As hideterm's; and git and ssh, which it runs.
+run = ["glibc", "gcc", "libxkbcommon", "wayland", "mesa", "fontconfig", "freetype", "fonts", "ca-certificates", "git", "openssh"]
+
+[build]
+vendor = "cargo"
+patches = ["wayland-only.patch"]
+script = """
+cargo build --release --frozen --bin hidegit
+PREFIX=/usr sh packaging/linux/install.sh
+install -Dm644 -t /usr/share/licenses/hidegit LICENSE-MIT LICENSE-APACHE
+# Linked against X11 after all, it would not start.
+if readelf -d /usr/bin/hidegit | grep -E "xcb|x11"; then exit 1; fi
+"""

@@ -20,7 +20,4 @@ libcosmic may compute it differently or version its format. Change the `rev`
 in Cargo.toml to the libcosmic commit in the new cosmic-settings'
 Cargo.lock first.
 
-The terminal's colours are not computed: `cosmic/com.system76.CosmicTerm/v1`
-holds Dracula's ANSI palette, from its specification, as a cosmic-term
-colour scheme, and makes it the dark one. Written by hand, since cosmic-term
-reads it as it is.
+The terminal's colours are not here: Dracula is hideTerm's own default.

@@ -394,8 +394,12 @@ extensions on top of one, not editions of their own.
 
 COSMIC, from upstream source, built by hideforge like everything else:
 `cosmic-comp`, `cosmic-session`, `cosmic-panel`, `cosmic-settings`,
-`cosmic-greeter` (on greetd), `cosmic-files`, `cosmic-term`, `cosmic-edit`,
-`cosmic-store`, `xdg-desktop-portal-cosmic`.
+`cosmic-greeter` (on greetd), `cosmic-files`, `cosmic-edit`, `cosmic-store`,
+`xdg-desktop-portal-cosmic`.
+
+The terminal is hideTerm, not `cosmic-term`, which is not in the image:
+COSMIC's programs look for their own terminal before any other, so with both
+installed "Open in Terminal" would not open the default one.
 
 hideOS adds its own pieces, in Rust, with libcosmic, the toolkit COSMIC itself
 is written in, so they are indistinguishable from the rest of the desktop:
@@ -447,7 +451,10 @@ The image is for the system. Users do not install into it.
   distribution inside it. Compilers, language toolchains and package managers
   live there, not on the host.
 - **The hideOS toolset ships in the image**: oxinit, the `hide` CLI, and the
-  author's own tools as they are ported or written in Rust.
+  author's own tools as they are ported or written in Rust. In the
+  Workstation those are hideTerm, the terminal, and hideGit, with the `git`
+  and the ssh client it runs. They are built without X11 and draw with
+  OpenGL ES, as Mesa here has no Vulkan drivers.
 
 ### The shell
 

@@ -1,6 +1,7 @@
 // hideOS: COSMIC's system actions (cosmic-settings-daemon's
 // data/system_actions.ron), with Suspend through loginctl — hideOS has no
-// systemctl — and dbus-send where COSMIC uses busctl, which is systemd's.
+// systemctl — and dbus-send where COSMIC uses busctl, which is systemd's,
+// and hideTerm as the terminal.
 // The whole map: COSMIC reads the first one it finds.
 {
     /// Opens the application library
@@ -44,7 +45,7 @@
     /// Toggles the screen reader
     ScreenReader: "dbus-send --session --type=method_call --dest=com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon.ScreenReader",
     /// Opens the system default terminal
-    Terminal: "cosmic-term",
+    Terminal: "hideterm",
     /// Toggles touchpad on/off
     TouchpadToggle: "cosmic-osd touchpad",
     /// Lowers the volume of the active output device

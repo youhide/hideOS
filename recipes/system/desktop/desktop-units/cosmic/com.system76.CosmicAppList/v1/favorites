@@ -1,6 +1,6 @@
 [
     "com.system76.CosmicFiles",
-    "com.system76.CosmicTerm",
+    "hideterm",
     "com.system76.CosmicEdit",
     "com.system76.CosmicSettings",
 ]

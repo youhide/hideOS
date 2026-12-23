@@ -1950,10 +1950,10 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
                  for i in {{1..120}}; do ls /run/user/1000/wayland-[0-9] >/dev/null 2>&1 && break; \
                  sleep 1; done; sleep 20; \
                  for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
-                 for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-term ]] && print \"already: ${{p#/proc/}} $(tr '\\0' ' ' < $p/cmdline)\"; done 2>/dev/null; \
+                 for p in /proc/[0-9]*; do [[ $(<$p/comm) == hideterm ]] && print \"already: ${{p#/proc/}} $(tr '\\0' ' ' < $p/cmdline)\"; done 2>/dev/null; \
                  ( USERNAME={DEV_USER}; \
                  xargs -0 sh -c 'exec env -i \"$@\" dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames' _ < /proc/$comp/environ | grep -i term; \
-                 {{ xargs -0 sh -c 'exec env -i \"$@\" RUST_BACKTRACE=1 cosmic-term --no-daemon' _ < /proc/$comp/environ; \
+                 {{ xargs -0 sh -c 'exec env -i \"$@\" RUST_BACKTRACE=1 hideterm' _ < /proc/$comp/environ; \
                  print \"term exited $?\"; }} > /tmp/term.log 2>&1 & ); \
                  sleep 60; grep -q 'term exited' /tmp/term.log || print term-alive; \
                  grep -v -e wgpu -e naga -e calloop -e sctk /tmp/term.log | tail -n 60"

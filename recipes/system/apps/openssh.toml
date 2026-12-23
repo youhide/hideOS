@@ -1,0 +1,37 @@
+# OpenSSH's client: ssh, its keys and agent, scp and sftp. git needs it for
+# remotes over ssh. No server: whether hideOS has one, and how it is turned
+# on, is not decided, so sshd is not even built. Runs without a file in
+# /etc/ssh, and reads ssh_config there when a machine has one.
+[package]
+name = "openssh"
+version = "10.6p2"
+description = "OpenSSH client"
+license = "SSH-OpenSSH"
+homepage = "https://www.openssh.org"
+
+# Checked against the .asc, signed by Damien Miller
+# (7168B983815A5EEF59A4ADFD2A3F414E736060BA).
+[[source]]
+url = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz"
+sha256 = "9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b"
+
+[depends]
+build = ["toolchain", "openssl", "zlib"]
+run = ["glibc", "openssl", "zlib"]
+
+[build]
+script = """
+./configure \\
+    --prefix=/usr \\
+    --build="$TARGET" \\
+    --sysconfdir=/etc/ssh \\
+    --libexecdir=/usr/lib/ssh \\
+    --with-privsep-path=/var/empty \\
+    --with-pid-dir=/run \\
+    --disable-strip
+programs="ssh ssh-add ssh-agent ssh-keygen ssh-keyscan scp sftp"
+make -j"$JOBS" $programs ssh-pkcs11-helper ssh-sk-helper
+install -Dm755 -t /usr/bin $programs
+install -Dm755 -t /usr/lib/ssh ssh-pkcs11-helper ssh-sk-helper
+install -Dm644 -t /usr/share/licenses/openssh LICENCE
+"""

@@ -1,0 +1,45 @@
+# Git, for hideGit and the person at the terminal. Without the parts that
+# are scripts in languages the image does not have: Perl (send-email, svn,
+# interactive add's old form, gitweb), Python (p4) and Tcl (gitk, git-gui).
+# Without expat only pushing over plain WebDAV is missing.
+[package]
+name = "git"
+version = "2.98.0"
+description = "Distributed version control"
+license = "GPL-2.0-only"
+homepage = "https://git-scm.com"
+
+# Checked against kernel.org's sha256sums.asc.
+[[source]]
+url = "https://www.kernel.org/pub/software/scm/git/git-2.98.0.tar.xz"
+sha256 = "e47d8a27b093a7f1c3bb7dd0b11af9a9f187b14b62349033f45e7e3c7ad15725"
+
+[depends]
+build = ["toolchain", "curl", "openssl", "pcre2", "zlib"]
+run = ["glibc", "zlib", "curl", "openssl", "pcre2", "bash", "ca-certificates", "less"]
+
+[build]
+script = """
+# The same variables for both runs: make rebuilds what they changed.
+options=(
+    prefix=/usr
+    gitexecdir=/usr/lib/git-core
+    sysconfdir=/etc
+    SHELL_PATH=/usr/bin/bash
+    CFLAGS=-O2
+    USE_LIBPCRE2=1
+    NO_RUST=1
+    NO_PERL=1
+    NO_PYTHON=1
+    NO_TCLTK=1
+    NO_GETTEXT=1
+    NO_EXPAT=1
+    # The subcommands are links to one binary, not a copy each.
+    NO_INSTALL_HARDLINKS=1
+    INSTALL_SYMLINKS=1
+)
+make -j"$JOBS" "${options[@]}" all
+make "${options[@]}" install
+# https is what most remotes are, and a build without curl still succeeds.
+test -e /usr/lib/git-core/git-remote-https
+"""

@@ -38,8 +38,11 @@ run = [
     "cosmic-settings-daemon",
     "cosmic-settings",
     "cosmic-files",
-    "cosmic-term",
     "cosmic-edit",
+    # The terminal, in cosmic-term's place: COSMIC's programs open the one
+    # they find, and look for their own first.
+    "hideterm",
+    "hidegit",
     "flatpak",
     "xdg-desktop-portal",
     "xdg-desktop-portal-cosmic",
