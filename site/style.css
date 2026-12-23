@@ -3,7 +3,8 @@
    The look of its siblings, hideTerm, hideCore and hideGit: this file began
    as hideCore's, and keeps its tokens and names. hideOS's own are the green
    accent, what a sealed system says when it is good, and the drawing of the
-   boot chain. Fonts come with the site: a page loads nothing from elsewhere. */
+   boot chain. Fonts come with the site: a page loads nothing from
+   elsewhere but the number of stars. */
 @font-face {
   font-family: Inter; font-weight: 400 800; font-display: swap;
   src: url(fonts/inter.woff2) format("woff2");
@@ -98,20 +99,9 @@ code {
   font-size: 14px; font-weight: 600; transition: background 0.2s, border-color 0.2s;
 }
 .gh:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.25); }
+.stars { white-space: nowrap; padding-left: 8px; border-left: 1px solid var(--line-2); color: var(--yellow); }
 
 /* The same links where they do not fit in a row */
-.menu { display: none; position: relative; }
-.menu summary {
-  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); cursor: pointer; list-style: none;
-  font-size: 14px; font-weight: 600;
-}
-.menu summary::-webkit-details-marker { display: none; }
-.menu nav {
-  position: absolute; right: 0; top: calc(100% + 10px); display: grid; min-width: 190px; padding: 8px;
-  border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg-2); box-shadow: 0 24px 60px -16px rgba(0,0,0,0.8);
-}
-.menu nav a { padding: 10px 12px; border-radius: 8px; color: var(--fg); }
-.menu nav a:hover { background: rgba(127,127,127,0.12); }
 
 .skip {
   position: absolute; left: 16px; top: -60px; z-index: 20; padding: 10px 16px; border-radius: 10px;
@@ -314,7 +304,7 @@ footer a:hover { color: var(--fg); }
 
 @media (max-width: 900px) {
   .nav > nav { display: none; }
-  .menu { display: block; margin-left: auto; }
+  .gh { margin-left: auto; }
   .nav { gap: 12px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .stats div:nth-child(3) { border-left: 0; }

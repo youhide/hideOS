@@ -33,6 +33,8 @@ const OUTPUT: &str = "site/wiki";
 const REPOSITORY: &str = "https://github.com/youhide/hideOS";
 /// Where the site is published, for canonical URLs.
 const SITE: &str = "https://youhide.github.io/hideOS";
+/// Where the header and the footer ask for support, as the sibling projects' do.
+const SPONSOR: &str = "https://github.com/sponsors/youhide";
 /// The page every other is reached from.
 const HOME: &str = "Home";
 
@@ -562,8 +564,8 @@ fn pager_html(current: &Page, order: &[String], pages: &BTreeMap<String, Page>) 
 }
 
 /// A whole page: the site's header, the pages, the page, and a line that
-/// says what it was built from. The header's links are the front page's
-/// (site/index.html).
+/// says what it was built from. The header and the footer are
+/// those of the sibling projects' guides.
 fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, built: &str) -> String {
     let title = escape(&page.title);
     let canonical = if page.stem == HOME {
@@ -571,12 +573,6 @@ fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, buil
     } else {
         format!("{SITE}/wiki/{}", href(&page.stem))
     };
-    let links = "\
-      <a href=\"../#features\">What it does</a>\n\
-      <a href=\"../#chain\">How it starts</a>\n\
-      <a href=\"../#try\">Try it</a>\n\
-      <a href=\"../#roadmap\">Roadmap</a>\n\
-      <a href=\"index.html\" aria-current=\"true\">Wiki</a>";
     format!(
         r##"<!DOCTYPE html>
 <html lang="en">
@@ -609,14 +605,11 @@ fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, buil
   <header class="nav">
     <a class="brand" href="../"><img src="../logo.svg" alt="" width="30" height="30">hideOS</a>
     <nav aria-label="Website">
-{links}
+      <a href="../#features">What it does</a>
+      <a href="../#try">Try it</a>
+      <a href="index.html" aria-current="true">Wiki</a>
+      <a href="{SPONSOR}">Sponsor</a>
     </nav>
-    <details class="menu">
-      <summary>Menu</summary>
-      <nav aria-label="Website">
-{links}
-      </nav>
-    </details>
     <a class="gh" href="{REPOSITORY}">GitHub</a>
   </header>
 
@@ -640,10 +633,8 @@ fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, buil
     <p>Free and open source, MIT or Apache-2.0, by <a href="https://github.com/youhide">youhide</a>.</p>
     <nav aria-label="Elsewhere">
       <a href="{REPOSITORY}">GitHub</a>
+      <a href="{SPONSOR}">Sponsor</a>
       <a href="{REPOSITORY}/issues">Issues</a>
-      <a href="https://youhide.github.io/hideTerm/">hideTerm</a>
-      <a href="https://youhide.github.io/hideCore/">hideCore</a>
-      <a href="https://youhide.github.io/hideGit/">hideGit</a>
     </nav>
   </footer>
 
