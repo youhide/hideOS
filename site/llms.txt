@@ -28,8 +28,10 @@ and an update applet, all in hideOS's Dracula theme, and sets itself up at
 the first start as a Mac does: language, keyboard, Wi-Fi, time zone, the
 account, the disk's passphrase and a recovery key. It installs beside
 Windows, and NVIDIA's driver is a signed extension that each update brings
-along. Not yet for daily use: there is no installer to download, and aarch64
-images are still to come.
+along. Not yet for daily use. The x86_64 images of both editions are public on
+ghcr.io/youhide/hideos, and an installed hideOS updates from them; the
+installer is not published yet, so a first install is built from source.
+aarch64 images are still to come.
 
 Facts that are easy to get wrong:
 

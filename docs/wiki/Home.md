@@ -35,11 +35,14 @@ Pre-alpha, on x86_64:
 - The Workstation has Flatpak with Flathub (its signed summary verified),
   the desktop portals, hideupd on the system bus, and a Settings → Updates
   page; its default theme is Dracula.
-- Updates come from a registry, on the edge, beta and stable channels.
+- The x86_64 images of both editions are public on
+  <https://ghcr.io/youhide/hideos>, on the edge, beta and stable channels,
+  and an installed hideOS updates from them.
 - Secure Boot with hideOS's own keys, enrolled by the installer;
   hidelogin, in place of elogind, for sessions, seats and power.
 
-Not yet: aarch64 images. The milestones are H0 to H8 in
+Not yet: an installer to download — it is built from source, see
+[[Install and recover]] — and aarch64 images. The milestones are H0 to H8 in
 [ROADMAP.md](../../ROADMAP.md).
 
 ## Pages
