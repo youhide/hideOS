@@ -46,4 +46,6 @@ for lib in $(for b in bash cat ls hostname mkdir rm; do ldd "/bin/$b"; done | gr
 done
 ln -s usr/bin "$SYSROOT/bin"
 echo "from stage 0" > "$SYSROOT/usr/lib/marker"
+mkdir -p "$SYSROOT/usr/lib/replaced/below"
+echo old > "$SYSROOT/usr/lib/replaced/old"
 """

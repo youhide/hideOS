@@ -28,5 +28,10 @@ echo "made in stage 1" > /usr/share/selftest/result
 
 # Replacing and deleting what stage 0 provided is the bootstrap, and allowed.
 echo "replaced in stage 1" > /usr/lib/marker
+# A whole directory too, and nothing of the old one shows through.
+rm -r /usr/lib/replaced
+mkdir /usr/lib/replaced
+echo new > /usr/lib/replaced/new
+[ "$(ls /usr/lib/replaced)" = new ] || { echo "FAIL: a replaced directory has $(ls /usr/lib/replaced)"; exit 1; }
 rm /usr/bin/ls
 """

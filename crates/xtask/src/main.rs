@@ -621,7 +621,7 @@ out=$(ls -d $W/store/*-stage1-target-1)
 # usr/bin is there, empty: overlay copied the directory up when ls was
 # deleted from it, and the whiteout recording that is dropped.
 listing=$(cd "$out" && find . -mindepth 1 | sort | tr '\n' ' ')
-[ "$listing" = "./usr ./usr/bin ./usr/lib ./usr/lib/marker ./usr/share ./usr/share/selftest ./usr/share/selftest/result " ] \
+[ "$listing" = "./usr ./usr/bin ./usr/lib ./usr/lib/marker ./usr/lib/replaced ./usr/lib/replaced/new ./usr/share ./usr/share/selftest ./usr/share/selftest/result " ] \
     || fail "stage1-target's output should be exactly what it made: $listing"
 [ "$(cat "$out/usr/lib/marker")" = "replaced in stage 1" ] || fail "stage 1 should replace stage 0's file"
 echo "ok    host build: no network, read-only builder, hidden /work and /src"

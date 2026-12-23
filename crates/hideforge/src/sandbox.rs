@@ -378,6 +378,11 @@ fn mount_overlay(spec: &Spec, target: &Path) -> Result<()> {
     ] {
         rustix::mount::fsconfig_set_string(&fs, key, value).with_context(context)?;
     }
+    // The overlay's own notes, such as "this directory hides the one below",
+    // in user.overlay.* and not trusted.overlay.*, which only the computer's
+    // root may write. Without them a build that deletes a directory it was
+    // given gets EIO. For every builder alike, so there is one way it works.
+    rustix::mount::fsconfig_set_flag(&fs, "userxattr").with_context(context)?;
     rustix::mount::fsconfig_create(&fs).with_context(context)?;
     let mount = rustix::mount::fsmount(&fs, FsMountFlags::FSMOUNT_CLOEXEC, MountAttrFlags::empty())
         .with_context(context)?;
@@ -455,7 +460,7 @@ pub fn strip_overlay_xattrs(dir: &Path) -> Result<()> {
         let names = buffer.get(..length).unwrap_or_default();
         for name in names
             .split(|b| *b == 0)
-            .filter(|n| n.starts_with(b"trusted.overlay."))
+            .filter(|n| n.starts_with(b"user.overlay.") || n.starts_with(b"trusted.overlay."))
         {
             let name = std::str::from_utf8(name).map_err(|_| anyhow!("non-UTF-8 xattr name"))?;
             rustix::fs::lremovexattr(&path, name)

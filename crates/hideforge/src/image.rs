@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -399,7 +400,9 @@ fn write_payload(
     .context("copying the factory /etc")?;
 
     // The initrd: hidestage as /init, and /dev/console, without which the
-    // kernel gives init no stdout and hidestage's messages go nowhere.
+    // kernel gives init no stdout and hidestage's messages go nowhere. The
+    // node is written into the archive and not made here: only the
+    // computer's root makes one, and a builder need not run as that.
     let initrd_root = stage.join("initrd");
     fs::create_dir_all(initrd_root.join("dev"))?;
     fs::copy(
@@ -407,14 +410,6 @@ fn write_payload(
         initrd_root.join("init"),
     )
     .with_context(|| format!("{} installs no usr/lib/hideos/hidestage", parts.initrd))?;
-    rustix::fs::mknodat(
-        rustix::fs::CWD,
-        initrd_root.join("dev/console"),
-        rustix::fs::FileType::CharacterDevice,
-        rustix::fs::Mode::from_raw_mode(0o600),
-        rustix::fs::makedev(5, 1),
-    )
-    .context("creating dev/console in the initrd")?;
     let initrd = stage.join("initrd.cpio");
     let early = match parts.microcode {
         Some(recipe) => Some(early_microcode(&output_of(recipe)?, &stage)?),
@@ -429,8 +424,11 @@ fn write_payload(
             .arg("-c")
             .arg("find . -print0 | LC_ALL=C sort -z | cpio --null --create --format=newc --reproducible --owner=0:0 --quiet")
             .current_dir(&initrd_root)
-            .stdout(file))
+            .stdout(file.try_clone()?))
         .context("writing the initrd")?;
+        // The kernel unpacks one archive after the other.
+        file.write_all(&character_device("dev/console", 0o600, 5, 1))
+            .context("adding dev/console to the initrd")?;
     }
 
     // The kernel, from the kernel recipe's output.
@@ -851,4 +849,59 @@ fn early_microcode(microcode: &Path, stage: &Path) -> Result<PathBuf> {
         .stdout(fs::File::create(&archive)?))
     .context("writing the early initrd")?;
     Ok(archive)
+}
+
+/// A cpio archive (newc) that holds one character device, root's.
+fn character_device(name: &str, mode: u32, major: u32, minor: u32) -> Vec<u8> {
+    const S_IFCHR: u32 = 0o020_000;
+    let mut archive = Vec::new();
+    for (name, inode, mode, major, minor) in [
+        (name, 1, S_IFCHR | mode, major, minor),
+        ("TRAILER!!!", 0, 0, 0, 0),
+    ] {
+        // Inode, mode, owner, group, links, time, size, the device it is on
+        // (two), the device it is (two), the name's length with its NUL, and
+        // a checksum that newc does not use.
+        let length = u32::try_from(name.len() + 1).unwrap_or(u32::MAX);
+        archive.extend_from_slice(b"070701");
+        for field in [inode, mode, 0, 0, 1, 0, 0, 0, 0, major, minor, length, 0] {
+            archive.extend_from_slice(format!("{field:08X}").as_bytes());
+        }
+        archive.extend_from_slice(name.as_bytes());
+        archive.push(0);
+        archive.resize(archive.len().next_multiple_of(4), 0);
+    }
+    archive
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_archive_is_what_cpio_reads() {
+        let archive = character_device("dev/console", 0o600, 5, 1);
+        assert_eq!(archive.len() % 4, 0);
+        let text = String::from_utf8(archive).unwrap();
+        // Inode 1, S_IFCHR | 0600, root's, one link, device 5:1, and twelve
+        // bytes of name.
+        assert!(text.starts_with(concat!(
+            "070701",
+            "00000001",
+            "00002180",
+            "00000000",
+            "00000000",
+            "00000001",
+            "00000000",
+            "00000000",
+            "00000000",
+            "00000000",
+            "00000005",
+            "00000001",
+            "0000000C",
+            "00000000",
+            "dev/console\0"
+        )));
+        assert!(text.trim_end_matches('\0').ends_with("TRAILER!!!"));
+    }
 }
