@@ -1980,15 +1980,19 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
              loginctl list-sessions; cg=$(sed -n 's/^0:://p' /proc/$comp/cgroup); print cgroup=$cg; \
              s=$(print $cg | grep -o '^/hidelogin.slice/session-[0-9]*'); \
              print owner=$(stat -c %U /sys/fs/cgroup$s); \
+             print services=$(<$(print /sys/fs/cgroup$s/user-manager/oxinit.slice/pipewire.service/cgroup.controllers)); \
              pkcheck --action-id org.freedesktop.login1.suspend --process $comp && print pk-active",
             minute,
         )?;
         check(
-            "the session is hidelogin's: on seat0, in its own cgroup, active for polkit",
+            "the session is hidelogin's: on seat0, in its own cgroup with controllers \
+             for its services, active for polkit",
             out.lines()
                 .any(|l| l.contains(DEV_USER) && l.contains("seat0"))
                 && out.contains("cgroup=/hidelogin.slice/session-")
                 && out.contains(&format!("owner={DEV_USER}"))
+                // What a limit on one of the person's services needs.
+                && out.lines().any(|l| l.starts_with("services=") && l.contains("memory"))
                 && out.contains("pk-active"),
             &out,
         );

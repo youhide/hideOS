@@ -96,8 +96,11 @@ async fn run() -> anyhow::Result<()> {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-    std::fs::create_dir_all(format!("/sys/fs/cgroup/{}", hidelogin::session::SLICE))
-        .context("creating the sessions' cgroup slice")?;
+    hidelogin::cgroup::make_slice(std::path::Path::new(&format!(
+        "/sys/fs/cgroup/{}",
+        hidelogin::session::SLICE
+    )))
+    .context("creating the sessions' cgroup slice")?;
 
     let shared = Arc::new(Mutex::new(daemon::Daemon::new(config)));
     daemon::lock(&shared).write_state();

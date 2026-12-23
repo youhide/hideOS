@@ -2,8 +2,8 @@
 //! how others learn about them.
 //!
 //! A session is a cgroup, `hidelogin.slice/session-ID`, beside oxinit's
-//! own slice: its leader is moved there when the session opens, every
-//! process it starts inherits it, and so `/proc/PID/cgroup` says which
+//! own slice: its leader is moved into a leaf of it when the session opens
+//! (see `cgroup`), every process it starts stays below it, and so `/proc/PID/cgroup` says which
 //! session any process belongs to — the question polkit asks before every
 //! decision. The daemon writes each session, user and seat to a file under
 //! `/run/hidelogin`, replaced by a rename, and the sd-login library answers

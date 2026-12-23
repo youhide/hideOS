@@ -62,7 +62,14 @@ sed -i 's@ /usr/bin/cosmic-session$@ /usr/lib/hideos/cosmic-session@' start-cosm
 install -m755 start-cosmic /usr/bin/start-cosmic
 install -Dm755 /dev/stdin /usr/lib/hideos/cosmic-session <<'END'
 #!/bin/sh
-/usr/bin/oxinit --user &
+# In a cgroup of its own, beside the one this script is in: oxinit can only
+# hand controllers to its services from a cgroup with nothing else in it.
+session=$(sed -n 's@^0::\\(/hidelogin.slice/session-[^/]*\\).*@/sys/fs/cgroup\\1@p' /proc/self/cgroup)
+(
+    mkdir -p "$session/user-manager" &&
+        echo 0 > "$session/user-manager/cgroup.procs"
+    exec /usr/bin/oxinit --user
+) &
 manager=$!
 status=0
 /usr/bin/cosmic-session "$@" || status=$?

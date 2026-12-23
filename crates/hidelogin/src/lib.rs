@@ -12,6 +12,7 @@
 )]
 
 pub mod acl;
+pub mod cgroup;
 pub mod conf;
 pub mod mounts;
 pub mod query;

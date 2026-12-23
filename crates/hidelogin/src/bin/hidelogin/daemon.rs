@@ -314,32 +314,14 @@ impl Daemon {
         Some((path, fd))
     }
 
-    /// A session opens: its cgroup with the leader in it, delegated to its
-    /// user; the user's runtime directory; the state files.
+    /// A session opens: its cgroup, delegated to its user, with the leader
+    /// in a leaf of it; the user's runtime directory; the state files.
     pub fn open_session(&mut self, request: Request, gid: u32) -> Result<Session> {
         let session = self.sessions.open(request);
         let made = (|| {
             let cgroup = Path::new(CGROUPS).join(session.cgroup());
-            fs::DirBuilder::new()
-                .recursive(true)
-                .create(&cgroup)
-                .with_context(|| format!("creating {}", cgroup.display()))?;
-            fs::write(cgroup.join("cgroup.procs"), session.leader.to_string())
+            hidelogin::cgroup::open(&cgroup, session.leader, session.uid, gid)
                 .with_context(|| format!("moving {} into {}", session.leader, cgroup.display()))?;
-            // Delegated as cgroup v2 delegates: the directory and the files
-            // that move processes and enable controllers, the user's.
-            for path in [
-                cgroup.clone(),
-                cgroup.join("cgroup.procs"),
-                cgroup.join("cgroup.threads"),
-                cgroup.join("cgroup.subtree_control"),
-            ] {
-                let _ = rustix::fs::chown(
-                    &path,
-                    Some(rustix::fs::Uid::from_raw(session.uid)),
-                    Some(rustix::fs::Gid::from_raw(gid)),
-                );
-            }
             runtime_dir(session.uid, gid)?;
             Ok::<(), anyhow::Error>(())
         })();
@@ -356,7 +338,7 @@ impl Daemon {
     /// person left running keep it until then.
     pub fn close_session(&mut self, id: &str) -> Option<Session> {
         let session = self.sessions.close(id)?;
-        let _ = fs::remove_dir(Path::new(CGROUPS).join(session.cgroup()));
+        hidelogin::cgroup::remove(&Path::new(CGROUPS).join(session.cgroup()));
         if self.sessions.of_user(session.uid).is_empty() {
             let runtime = PathBuf::from(format!("/run/user/{}", session.uid));
             // The document portal's FUSE mount, and any other, detached
