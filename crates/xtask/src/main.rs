@@ -375,7 +375,7 @@ fn doctor() -> Result<(), String> {
         }
         Some(runtime) => Check::Missing(format!(
             "{runtime} is installed but its daemon does not answer; start it \
-             (Docker Desktop on macOS) before `cargo xtask builder`"
+             (`hidecore start`, or Docker Desktop) before `cargo xtask builder`"
         )),
         None => Check::Missing("neither docker nor podman is on PATH".to_owned()),
     });
@@ -480,6 +480,10 @@ fn builder(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// Runs its arguments, then gives `target/` the checkout's owner.
+const HAND_BACK: &str = "\"$@\"; status=$?; \
+    chown -R \"$(stat -c %u:%g /src)\" /src/target 2>/dev/null; exit $status";
+
 fn builder_command(runtime: &str, root: &Path, interactive: bool) -> Command {
     let mut command = Command::new(runtime);
     command.args(["run", "--rm"]);
@@ -527,26 +531,16 @@ fn builder_command(runtime: &str, root: &Path, interactive: bool) -> Command {
     // of what it writes, and the tests then cannot add their disks beside
     // an image they did not create. Docker Desktop maps ownership itself.
     // So the command runs under a shell that, whatever it exits with, hands
-    // `target/` back to whoever owns the checkout.
-    let owner = cfg!(target_os = "linux")
-        .then(|| {
-            use std::os::unix::fs::MetadataExt as _;
-            fs::metadata(root).ok().map(|m| (m.uid(), m.gid()))
-        })
-        .flatten()
-        .filter(|&(uid, _)| uid != 0);
-    if owner.is_some() {
+    // `target/` back to whoever owns the checkout — asked inside, where a
+    // runtime without root, hideCore or rootless Docker, has the person as
+    // root: their own ID there is somebody else's outside.
+    let hand_back = cfg!(target_os = "linux");
+    if hand_back {
         command.args(["--entrypoint", "sh"]);
     }
     command.arg(BUILDER_IMAGE);
-    if let Some((uid, gid)) = owner {
-        command.args([
-            "-c",
-            &format!(
-                "\"$@\"; status=$?; chown -R {uid}:{gid} /src/target 2>/dev/null; exit $status"
-            ),
-            "sh",
-        ]);
+    if hand_back {
+        command.args(["-c", HAND_BACK, "sh"]);
     }
     command
 }

@@ -24,7 +24,9 @@ sudo dnf install qemu-system-x86 qemu-system-aarch64 edk2-ovmf edk2-aarch64
 sudo pacman -S qemu-system-x86 qemu-system-aarch64 edk2-ovmf edk2-aarch64
 ```
 
-**Docker or podman**, for the builder. On macOS, Docker Desktop.
+**Something that runs containers**, for the builder:
+[hideCore](https://github.com/youhide/hideCore), on macOS and Linux, or Docker
+or podman. `xtask` runs the `docker` it finds on `PATH`, then `podman`.
 
 Then:
 
