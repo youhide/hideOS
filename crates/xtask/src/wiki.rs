@@ -630,7 +630,7 @@ fn page_html(page: &Page, order: &[String], pages: &BTreeMap<String, Page>, buil
 
   <footer>
     <div class="brand"><img src="../logo.svg" alt="" width="24" height="24">hideOS</div>
-    <p>Free and open source, MIT or Apache-2.0, by <a href="https://github.com/youhide">youhide</a>.</p>
+    <p>Free and open source, MIT or Apache-2.0, by <a href="https://github.com/youhide">youHide</a>.</p>
     <nav aria-label="Elsewhere">
       <a href="{REPOSITORY}">GitHub</a>
       <a href="{SPONSOR}">Sponsor</a>
