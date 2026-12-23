@@ -271,8 +271,10 @@ h2 { margin: 0; font-size: clamp(34px, 4.6vw, 56px); line-height: 1.08; letter-s
 .steps b { color: var(--fg); font-weight: 600; }
 
 /* What comes next, in the roadmap's order */
-.next { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; list-style: none; margin: 0; padding: 0; }
-.next li { padding: 26px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.next { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; list-style: none; margin: 0; padding: 0; }
+/* Three, then two that fill the row. */
+.next li { grid-column: span 2; padding: 26px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.next li:nth-child(n+4) { grid-column: span 3; }
 .next li.open { border: 1px dashed var(--line-2); }
 .next h3 { margin: 12px 0 8px; font-size: 19px; letter-spacing: -0.02em; }
 .next p { margin: 0; color: var(--muted); font-size: 15.5px; }
@@ -309,7 +311,7 @@ footer a:hover { color: var(--fg); }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .stats div:nth-child(3) { border-left: 0; }
   .bento, .next { grid-template-columns: 1fr; }
-  .card.wide { grid-column: auto; }
+  .card.wide, .next li:nth-child(n) { grid-column: auto; }
   .grid-list { grid-template-columns: 1fr; }
   .split { grid-template-columns: 1fr; }
   footer nav { margin-left: 0; }
