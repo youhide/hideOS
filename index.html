@@ -1,41 +1,42 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hideOS: a sealed Linux workstation built around COSMIC</title>
-<meta name="description" content="A Linux workstation built from source and sealed: one signed image, updated whole, rolled back by itself. COSMIC desktop, oxinit as PID 1.">
-<meta name="author" content="Youri Mattar">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="theme-color" content="#282a36">
-<link rel="canonical" href="https://youhide.github.io/hideOS/">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
-<link rel="alternate" type="text/plain" href="llms.txt" title="hideOS for language models">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hideOS: a Linux workstation that can't change under you</title>
+  <meta name="description" content="A Linux workstation in one sealed image: checked on every read, replaced whole by each update, and back to the last good one by itself. COSMIC desktop. Pre-alpha.">
+  <meta name="author" content="Youri Mattar">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#16171f">
+  <link rel="canonical" href="https://youhide.github.io/hideOS/">
+  <link rel="icon" href="tab-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="tab.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="touch-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="hideOS for language models">
 
-<!-- How the page looks when it is shared: WhatsApp, Telegram, Slack,
-     Discord, LinkedIn and X read these. Absolute URLs, which they need. -->
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="hideOS">
-<meta property="og:locale" content="en_US">
-<meta property="og:url" content="https://youhide.github.io/hideOS/">
-<meta property="og:title" content="hideOS: a sealed Linux workstation">
-<meta property="og:description" content="A Linux workstation built from source and sealed: one signed image, updated whole, rolled back by itself. COSMIC desktop, oxinit as PID 1.">
-<meta property="og:image" content="https://youhide.github.io/hideOS/og.png">
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The hideOS seal, ringed with the system image's fs-verity digest, next to the words: a Linux workstation built from source and sealed.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="hideOS: a sealed Linux workstation">
-<meta name="twitter:description" content="A Linux workstation built from source and sealed: one signed image, updated whole, rolled back by itself. COSMIC desktop, oxinit as PID 1.">
-<meta name="twitter:image" content="https://youhide.github.io/hideOS/og.png">
-<meta name="twitter:image:alt" content="The hideOS seal, ringed with the system image's fs-verity digest.">
+  <!-- How the page looks when it is shared: WhatsApp, Telegram, Slack,
+       Discord, LinkedIn and X read these. Absolute URLs, which they need. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="hideOS">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://youhide.github.io/hideOS/">
+  <meta property="og:title" content="hideOS: a Linux workstation that can't change under you">
+  <meta property="og:description" content="A Linux workstation in one sealed image: checked on every read, replaced whole by each update, and back to the last good one by itself. COSMIC desktop. Pre-alpha.">
+  <meta property="og:image" content="https://youhide.github.io/hideOS/sharing.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The hideOS desktop, COSMIC in Dracula's colors, under the words: Linux that can't change under you.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="hideOS: a Linux workstation that can't change under you">
+  <meta name="twitter:description" content="A Linux workstation in one sealed image: checked on every read, replaced whole by each update, and back to the last good one by itself. COSMIC desktop. Pre-alpha.">
+  <meta name="twitter:image" content="https://youhide.github.io/hideOS/sharing.png">
+  <meta name="twitter:image:alt" content="The hideOS desktop, COSMIC in Dracula's colors, under the words: Linux that can't change under you.">
 
-<!-- What the page is about, for search engines and the language models
-     that answer from them. -->
+  <!-- What the page is about, for search engines and the language models
+       that answer from them. -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -49,8 +50,8 @@
       "applicationCategory": "Operating system",
       "operatingSystem": "Linux",
       "softwareVersion": "pre-alpha",
-      "image": "https://youhide.github.io/hideOS/og.png",
-      "screenshot": "https://youhide.github.io/hideOS/desktop.jpg",
+      "image": "https://youhide.github.io/hideOS/sharing.png",
+      "screenshot": "https://youhide.github.io/hideOS/desktop.webp",
       "license": "https://github.com/youhide/hideOS#license",
       "isAccessibleForFree": true,
       "author": { "@id": "https://youhide.com.br/#person" },
@@ -75,217 +76,232 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="style.css">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#top">Skip to the text</a>
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 
-<header class="nav">
-  <div class="wrap nav__inner">
-    <a class="nav__brand" href="./">~/<span>hideOS</span></a>
-    <!-- The same links twice: a row where they fit, a menu where they do
-         not (style.css, "nav"). The wiki's pages carry the same header,
-         from crates/xtask/src/wiki.rs. -->
-    <nav class="nav__links" aria-label="Project">
-      <a href="wiki/">./wiki</a>
-      <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">./architecture</a>
-      <a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">./roadmap</a>
-      <a href="https://github.com/youhide/hideOS">./github</a>
+  <!-- The same links twice: a row where they fit, a menu where they do not.
+       The wiki's pages carry the same header, from crates/xtask/src/wiki.rs. -->
+  <header class="nav">
+    <a class="brand" href="#top"><img src="logo.svg" alt="" width="30" height="30">hideOS</a>
+    <nav aria-label="Website">
+      <a href="#features">What it does</a>
+      <a href="#chain">How it starts</a>
+      <a href="#try">Try it</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="wiki/">Wiki</a>
     </nav>
-    <details class="nav__menu">
-      <summary>menu</summary>
-      <nav aria-label="Project">
-        <a href="wiki/">./wiki</a>
-        <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">./architecture</a>
-        <a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">./roadmap</a>
-        <a href="https://github.com/youhide/hideOS">./github</a>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav aria-label="Website">
+      <a href="#features">What it does</a>
+      <a href="#chain">How it starts</a>
+      <a href="#try">Try it</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="wiki/">Wiki</a>
       </nav>
     </details>
-  </div>
-</header>
+    <a class="gh" href="https://github.com/youhide/hideOS">
+      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </header>
 
-<main id="main" class="wrap">
-  <div class="term term--hero">
-    <div class="term__bar" aria-hidden="true">
-      <span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span>
-      <span class="term__path">root@hideos: ~</span>
-    </div>
-    <div class="term__body">
-      <div class="term__main">
-        <p class="prompt"><span class="prompt__sign">$</span>grep ^NAME= /etc/os-release</p>
-        <h1 class="hero__name">hideOS<span class="cursor" aria-hidden="true">_</span></h1>
-        <p class="hero__role">A Linux workstation that can't change under you.</p>
-        <p class="hero__lead">Built from source and sealed: the whole system is one signed image, checked on every read. Updates replace it whole, and if one doesn't boot, the machine goes back by itself. Your files, settings and apps live outside it.</p>
-        <p class="hero__note"># pre-alpha: it builds itself from source, installs from its own installer, sets itself up at the first start, installs beside Windows and boots sealed in QEMU, Minimal to a shell and Workstation to the COSMIC desktop. not on real hardware yet.</p>
-        <div class="hero__actions">
-          <a class="btn btn--primary" href="https://github.com/youhide/hideOS">Follow on GitHub</a>
-          <a class="btn" href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">Read the architecture</a>
-          <a class="btn" href="wiki/">Browse the wiki</a>
+  <main id="top" tabindex="-1">
+    <section class="hero">
+      <a class="pill" href="#roadmap">
+        <span class="dot"></span><span>Pre-alpha: tested in QEMU, not yet on a real computer</span><span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <h1>Linux that can’t<br><span class="grad">change under you.</span></h1>
+      <p class="lede">hideOS is a workstation in one sealed image. It is checked on every read and replaced whole by each update. If a new one doesn’t start, the machine goes back by itself.</p>
+      <div class="cta">
+        <a class="btn primary" href="#try">Try it in QEMU</a>
+        <a class="btn ghost" href="wiki/">Read the wiki</a>
+      </div>
+      <p class="fine">Free · MIT or Apache-2.0 · Built from source · x86_64</p>
+
+      <div class="showcase" data-tilt>
+        <div class="window screen">
+          <img src="desktop.webp" width="1280" height="800" fetchpriority="high" alt="The hideOS desktop: a thin menu bar with the hideOS logo in the corner, a terminal where hide status says that the running system is good and boots next, the Orion nebula behind it and a dock below">
         </div>
+        <div class="glow" aria-hidden="true"></div>
       </div>
-      <div class="seal-wrap">
-        <svg class="seal" viewBox="0 0 400 400" role="img" aria-labelledby="seal-title">
-          <title id="seal-title">A seal ringed with the fs-verity digest of the hideOS Minimal image shown on this page</title>
-          <defs>
-            <linearGradient id="seal-accent" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#bd93f9"/>
-              <stop offset=".5" stop-color="#ff79c6"/>
-              <stop offset="1" stop-color="#8be9fd"/>
-            </linearGradient>
-            <path id="ring" d="M200,200 m-158,0 a158,158 0 1,1 316,0 a158,158 0 1,1 -316,0"/>
-          </defs>
-          <circle cx="200" cy="200" r="190" fill="#21222c" stroke="url(#seal-accent)" stroke-width="5"/>
-          <circle cx="200" cy="200" r="136" fill="none" stroke="#44475a" stroke-width="2"/>
-          <circle cx="200" cy="200" r="126" fill="none" stroke="#44475a" stroke-width="1" stroke-dasharray="2 5"/>
-          <g class="seal__ring">
-            <text fill="#6272a4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15.2" letter-spacing="1.1">
-              <textPath href="#ring" textLength="985" lengthAdjust="spacing">a1769de2c221fdf627add148b1581aa1ed0dd83a4477d4ccc9ca845a40a3a54e</textPath>
-            </text>
-          </g>
-          <text x="200" y="190" text-anchor="middle" fill="#bd93f9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="800" font-size="50" letter-spacing="-2">hideOS</text>
-          <text x="200" y="228" text-anchor="middle" fill="#8be9fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">minimal/x86_64</text>
-          <text x="200" y="254" text-anchor="middle" fill="#50fa7b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">sealed</text>
-        </svg>
-        <p class="seal__caption"># the ring is the fs-verity digest of the image in the screenshot below. its kernel boots that image and no other; change one byte of it, and the boot stops.</p>
+      <p class="note">hideOS Workstation with the COSMIC desktop, in Dracula’s colors. A real picture of the system running in QEMU.</p>
+    </section>
+
+    <section class="stats reveal">
+      <div><strong>1</strong><span>signed image for the whole system</span></div>
+      <div><strong>3</strong><span>tries for an update before it goes back</span></div>
+      <div><strong>0</strong><span>programs that can write to <code>/usr</code>, root’s included</span></div>
+      <div><strong>Rust</strong><span>boot manager, startup, PID 1 and desktop</span></div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="head reveal">
+        <p class="kicker">What it does</p>
+        <h2>The system stays put.<br><span class="muted">Your things stay yours.</span></h2>
+        <p class="sub">The model is macOS, on Linux: a system nobody edits, and everything of yours beside it.</p>
       </div>
-    </div>
-    <div class="term__accent"></div>
-  </div>
 
-  <section class="section" aria-labelledby="promises">
-    <h2 class="section__title" id="promises"><span class="sig">$</span>cat promises.txt</h2>
-    <p class="comment"># the model is macOS. what it buys is a machine that is always in a state somebody tested.</p>
-    <div class="grid">
-      <div class="card">
-        <div class="card__top"><span class="card__name">sealed</span><span class="card__lang card__lang--purple">/usr</span></div>
-        <p class="card__desc">Everything in <code>/usr</code> is content-addressed and verified on every read. Nothing writes to it, root included, so a machine can't drift from the image it booted.</p>
+      <div class="bento">
+        <article class="card reveal">
+          <div class="copy">
+            <h3>A sealed system</h3>
+            <p>Every file in <code>/usr</code> is checked against its digest each time it is read, and nothing can write there. A file that was tampered with doesn’t open, so the system you run is the one that was built.</p>
+          </div>
+        </article>
+        <article class="card reveal">
+          <div class="copy">
+            <h3>Your things, elsewhere</h3>
+            <p><code>/home</code>, settings and data live outside the image, and an update doesn’t replace them. Reinstalling can keep your home, too.</p>
+          </div>
+        </article>
+        <article class="card wide reveal">
+          <div class="copy">
+            <h3>Updates that go back by themselves</h3>
+            <p>An update is a new image next to the old one, never a change to the one you are using. It starts at the next restart. If it fails three times, because it hangs, crashes or can’t mount, the previous system starts again, and nobody has to do anything. You can also go back yourself, in Settings.</p>
+          </div>
+          <div class="window"><img src="updates.webp" width="1280" height="800" loading="lazy" alt="Settings on hideOS, open at Updates: where updates come from, with Update now, and the system that is running, marked good"></div>
+        </article>
+        <article class="card wide reveal">
+          <div class="copy">
+            <h3>Ready after a few questions</h3>
+            <p>The installer only writes the disk. The first start asks the rest, full screen: language, keyboard, Wi-Fi, time zone and your account. On an encrypted disk it also asks for a passphrase, and shows a recovery key once.</p>
+          </div>
+          <div class="window"><img src="setup.webp" width="1280" height="800" loading="lazy" alt="The first start of hideOS: Welcome to hideOS, choose your language, a list of languages, and Continue"></div>
+        </article>
+        <article class="card reveal">
+          <div class="copy">
+            <h3>Beside Windows</h3>
+            <p>hideOS installs on a disk of its own or in the free space next to Windows, whose partitions it leaves alone. It warns you about BitLocker, and keeps the clock as Windows does. “Restart in Windows” is in Settings.</p>
+          </div>
+        </article>
+        <article class="card reveal">
+          <div class="copy">
+            <h3>A disk that opens only for you</h3>
+            <p>Encrypt it when you install. The computer’s TPM can open it at startup, as long as Secure Boot is set up as it was. If that changed, it asks for your passphrase or the recovery key.</p>
+          </div>
+        </article>
       </div>
-      <div class="card">
-        <div class="card__top"><span class="card__name">whole updates</span><span class="card__lang card__lang--pink">rollback</span></div>
-        <p class="card__desc">An update is a new image next to the old one, never a change to the running one. It gets three tries to boot; after that, the machine goes back to the previous image by itself.</p>
+
+      <ul class="grid-list reveal">
+        <li><b>Apps from Flathub</b>, through Flatpak, each in its sandbox.</li>
+        <li><b>Development in containers:</b> <code>hide shell</code> opens one that shares your home and your display.</li>
+        <li><b>A recovery system</b> for when nothing else starts.</li>
+        <li><b>NVIDIA’s driver</b> as a signed extension, which each update brings along.</li>
+        <li><b>Suspend and hibernate</b>, with a swap file as large as your memory.</li>
+        <li><b>Two editions:</b> Workstation, and Minimal, with a shell and no desktop.</li>
+      </ul>
+    </section>
+
+    <section id="chain" class="section">
+      <div class="head reveal">
+        <p class="kicker">How it starts</p>
+        <h2>Each step checks the next.<br><span class="muted">From power-on to desktop.</span></h2>
+        <p class="sub">The signature on the kernel covers the digest of the system. Change either one, and it doesn’t start.</p>
       </div>
-      <div class="card">
-        <div class="card__top"><span class="card__name">your things, elsewhere</span><span class="card__lang card__lang--cyan">/home</span></div>
-        <p class="card__desc"><code>/home</code>, <code>/etc</code> and <code>/var</code> sit on their own encrypted volumes and no update touches them. Apps come from Flatpak; development tools run in containers.</p>
+      <ol class="chain reveal">
+        <li><b>UEFI</b><span class="checks">Secure Boot checks the boot manager’s signature.</span></li>
+        <li><b>hideBoot</b><span class="checks">Picks the newest system that still has tries left.</span></li>
+        <li><b>Signed kernel</b><span class="checks">One file with the kernel and the system’s digest, signed together.</span></li>
+        <li><b>hidestage</b><span class="checks">Opens the disk, and mounts the system only if the digest matches.</span></li>
+        <li><b>oxinit</b><span class="checks">PID 1. Starts every service and looks after it.</span></li>
+        <li><b>COSMIC</b><span class="checks">Your desktop. Once the login screen is up, the system is marked good.</span></li>
+      </ol>
+      <p class="back reveal"><b>Not marked good after three tries?</b> hideBoot starts the previous system, which is still on the disk.</p>
+    </section>
+
+    <section class="section split reveal">
+      <div>
+        <p class="kicker">Built right</p>
+        <h2>Tested by breaking it.</h2>
+        <p class="sub">A part of hideOS is done when it starts and passes its test, not when it compiles. The tests change files, cut the power in the middle of an update, and make a new system hang. All of them run in QEMU so far.</p>
+        <a class="link" href="wiki/Testing.html">What each test proves →</a>
       </div>
-    </div>
-  </section>
+      <div class="term">
+        <div class="titlebar"><i></i><i></i><i></i><span>The tests</span></div>
+<pre tabindex="0" aria-label="Commands that test hideOS"><code><span class="c"># Change a sealed file, and the kernel image</span>
+<span class="p">$</span> cargo xtask seal-test
 
-  <hr class="rule">
+<span class="c"># Cut the power after each step of an update</span>
+<span class="p">$</span> cargo xtask update-test
 
-  <section class="section" aria-labelledby="chain">
-    <h2 class="section__title" id="chain"><span class="sig">$</span>cat docs/boot-chain.log</h2>
-    <p class="comment"># from power-on to desktop, nothing runs that the step before it didn't verify.</p>
-    <ol class="chain">
-      <li><span class="chain__name">UEFI Secure Boot</span><span class="chain__does">Checks the boot manager's signature against hideOS's key.</span></li>
-      <li><span class="chain__name">hideBoot</span><span class="chain__does">Picks the newest image with tries left and falls back when an update keeps failing. When nothing starts, it boots the recovery system.</span></li>
-      <li><span class="chain__name">signed kernel image</span><span class="chain__does">Kernel, initrd and command line in one signed file. The command line carries the system image's digest, so the signature covers it.</span></li>
-      <li><span class="chain__name">hidestage<span class="chain__when">H2</span></span><span class="chain__does">Unlocks the disk with the TPM, then mounts the system only if its digest matches the one the kernel was signed with.</span></li>
-      <li><span class="chain__name">oxinit</span><span class="chain__does">PID 1, in Rust. Starts and supervises everything else, and never panics.</span></li>
-      <li><span class="chain__name">COSMIC<span class="chain__when">H5</span></span><span class="chain__does">The desktop, also Rust, with hideOS's updates and recovery as pages in its Settings.</span></li>
-    </ol>
-  </section>
-
-  <hr class="rule">
-
-  <section class="section" aria-labelledby="desktop">
-    <h2 class="section__title" id="desktop"><span class="sig">$</span>cargo xtask screenshot --edition workstation --login</h2>
-    <p class="comment"># hideOS Workstation: COSMIC epoch 1.9, Mesa and LLVM built from source, booted sealed from its own disk, logged in at cosmic-greeter, in hideOS's Dracula theme. drawn by llvmpipe on QEMU's virtio-gpu.</p>
-    <div class="term shot shot--photo">
-      <div class="term__bar" aria-hidden="true">
-        <span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span>
-        <span class="term__path">qemu-system-x86_64: hideOS workstation</span>
+<span class="c"># Install beside Windows, and restart into it</span>
+<span class="p">$</span> cargo xtask beside-test</code></pre>
       </div>
-      <div class="term__body">
-        <img src="desktop.jpg" width="1280" height="800" loading="lazy" alt="The COSMIC desktop on hideOS in the Dracula theme: a thin menu bar with the hideOS logo in the corner, status icons, the power menu and Sun, Oct 4 with the time on the right; a terminal, framed by its shadow alone, shows hide status — good, running, boots next; the disk not encrypted; updates from ghcr.io/youhide/hideos:workstation-edge — over the Orion nebula wallpaper, with the dock below.">
+    </section>
+
+    <section id="try" class="section split reveal">
+      <div>
+        <p class="kicker">Try it</p>
+        <h2>Build it, then boot it.</h2>
+        <p class="sub">There is no download yet: you build hideOS from source, on Linux or a Mac, and start it in QEMU. It is not ready for a computer you need.</p>
+        <ul class="steps">
+          <li><b>You need</b> Rust, QEMU, and Docker or Podman. <code>doctor</code> says what is missing.</li>
+          <li><b>The first build</b> of Minimal takes about two hours on a 2018 laptop. Later ones build only what changed.</li>
+          <li><b>For the desktop,</b> add <code>--edition workstation</code> to <code>image</code>, then <code>install</code> and <code>boot</code>. Its first build takes most of a day on the same laptop.</li>
+        </ul>
+        <a class="link" href="wiki/Building.html">Building, step by step →</a>
       </div>
-    </div>
-    <p class="shot__caption"># a menu bar laid out like a Mac's: the logo in the corner, opening Applications; the power menu and the clock on the right, the update applet beside them. the focused window has no coloured frame, only its shadow. hide status, as the person: the deployment that runs, the disk, and where updates come from.</p>
-  </section>
+      <div class="term">
+        <div class="titlebar"><i></i><i></i><i></i><span>hideOS, from source</span></div>
+<pre tabindex="0" aria-label="Commands that build and start hideOS"><code><span class="p">$</span> git clone https://github.com/youhide/hideOS
+<span class="p">$</span> cd hideOS
+<span class="p">$</span> cargo xtask doctor
 
-  <hr class="rule">
+<span class="c"># The build environment, once</span>
+<span class="p">$</span> cargo xtask builder build
 
-  <section class="section" aria-labelledby="setup">
-    <h2 class="section__title" id="setup"><span class="sig">$</span>cargo xtask setup-test</h2>
-    <p class="comment"># the installer only writes the disk. the first start sets the machine up, as a Mac's does: language, keyboard, Wi-Fi, time zone, the account, and on an encrypted disk its passphrase and a recovery key shown once.</p>
-    <div class="term shot shot--photo">
-      <div class="term__bar" aria-hidden="true">
-        <span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span>
-        <span class="term__path">qemu-system-x86_64: hideOS workstation, first start</span>
+<span class="c"># hideOS Minimal, and a machine to start it in</span>
+<span class="p">$</span> cargo xtask image
+<span class="p">$</span> cargo xtask boot</code></pre>
       </div>
-      <div class="term__body">
-        <img src="setup.jpg" width="1280" height="800" loading="lazy" alt="hidesetup, full screen in Dracula's colours: Welcome to hideOS, choose your language, a list from Dansk and Deutsch to English, and Continue.">
+    </section>
+
+    <section id="roadmap" class="section">
+      <div class="head reveal">
+        <p class="kicker">Roadmap</p>
+        <h2>Most of it runs.<br><span class="muted">None of it on your desk yet.</span></h2>
+        <p class="sub">Pre-alpha, on x86_64, and checked in virtual machines only. Not for daily use.</p>
       </div>
-    </div>
-    <p class="shot__caption"># hidesetup, in libcosmic, as the login screen's user. each page is a call to hideupd, which answers no one else, and no one once setup is done.</p>
-  </section>
+      <ol class="next">
+        <li class="reveal"><span class="tag done">Done</span><h3>Built from source</h3><p>hideOS’s own build system builds every package, without a network, from sources pinned by their checksum.</p></li>
+        <li class="reveal"><span class="tag done">Done</span><h3>Seal, updates and the way back</h3><p>Signed images from a public registry, in three channels: edge, beta and stable.</p></li>
+        <li class="reveal"><span class="tag done">Done</span><h3>The desktop</h3><p>COSMIC, sound, Flathub, containers, updates in Settings and the first start.</p></li>
+        <li class="reveal"><span class="tag done">Done</span><h3>Install and recover</h3><p>The installer, Secure Boot with hideOS’s own keys, Windows beside it and the recovery system.</p></li>
+        <li class="reveal open"><span class="tag now">In the works</span><h3>ARM</h3><p>The same images for aarch64. The recipes are written for both; nothing has been published for it yet.</p></li>
+        <li class="reveal open"><span class="tag">Not yet</span><h3>Real computers</h3><p>Drivers, firmware, Wi-Fi and suspend are in the image, but so far only a virtual machine has used it.</p></li>
+      </ol>
+      <p class="fine center"><a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">The whole roadmap, and how each part was checked</a></p>
+    </section>
 
-  <hr class="rule">
-
-  <section class="section" aria-labelledby="boots">
-    <h2 class="section__title" id="boots"><span class="sig">$</span>cargo xtask screenshot</h2>
-    <p class="comment"># not a mock-up. the kernel, glibc, oxinit, zsh and uutils below were built from source by hideOS's own build system, booted in QEMU, and photographed by this command.</p>
-    <div class="term shot">
-      <div class="term__bar" aria-hidden="true">
-        <span class="dot dot--red"></span><span class="dot dot--yellow"></span><span class="dot dot--green"></span>
-        <span class="term__path">qemu-system-x86_64: hideOS minimal</span>
+    <section class="section source reveal">
+      <p class="kicker">Open source</p>
+      <h2>Every decision has its reason.</h2>
+      <p class="sub">The code, the design and why it is that way are on GitHub.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/youhide/hideOS">hideOS on GitHub</a>
+        <a class="btn ghost" href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">Read the architecture</a>
       </div>
-      <div class="term__body">
-        <img src="screenshot.png" width="720" height="400" alt="The hideOS console: os-release reads hideOS (pre-alpha), uname reports Linux 7.2.8-hideos, oxctl list shows the setup, banner and console services and the multi-user and default targets, and ls / shows the merged /usr layout.">
-      </div>
-    </div>
-    <p class="shot__caption"># the login shell a few seconds after boot: cat /etc/os-release, uname -sr, oxctl list, ls /</p>
-    <pre class="code"><span class="sig">$</span>git clone https://github.com/youhide/hideOS && cd hideOS
-<span class="sig">$</span>cargo xtask builder build
-<span class="sig">$</span>cargo xtask image
-<span class="sig">$</span>cargo xtask boot</pre>
-  </section>
+    </section>
+  </main>
 
-  <hr class="rule">
+  <footer>
+    <div class="brand"><img src="logo.svg" alt="" width="24" height="24">hideOS</div>
+    <p>Made with Rust by <a href="https://github.com/youhide">youhide</a>. MIT or Apache-2.0. Sibling of <a href="https://youhide.github.io/hideTerm/">hideTerm</a>, <a href="https://youhide.github.io/hideCore/">hideCore</a> and <a href="https://youhide.github.io/hideGit/">hideGit</a>.</p>
+    <nav aria-label="Elsewhere">
+      <a href="https://github.com/youhide/hideOS">GitHub</a>
+      <a href="wiki/">Wiki</a>
+      <a href="https://github.com/youhide/oxinit">oxinit</a>
+      <a href="https://github.com/youhide/hideBoot">hideBoot</a>
+      <a href="https://github.com/youhide/hideOS/issues">Issues</a>
+    </nav>
+    <p class="fineprint">The colors are <a href="https://draculatheme.com">Dracula</a>’s, by Zeno Rocha and contributors, MIT. The fonts are Inter and JetBrains Mono, under the SIL Open Font License. Not affiliated with System76, the COSMIC project or Dracula.</p>
+  </footer>
 
-  <section class="section" aria-labelledby="source">
-    <h2 class="section__title" id="source"><span class="sig">$</span>hideforge build minimal</h2>
-    <p class="comment"># every package builds in fresh Linux namespaces with no network, seeing only its declared inputs. sources are pinned by SHA-256 and checked against upstream signatures where they exist. the bootstrap follows Linux From Scratch.</p>
-    <table class="stages">
-      <thead><tr><th scope="col">stage</th><th scope="col">builds</th><th scope="col">2018 laptop</th></tr></thead>
-      <tbody>
-        <tr><td>0</td><td>A cross toolchain (binutils, GCC, glibc), then the temporary tools stage 1 runs on.</td><td>42 min</td></tr>
-        <tr><td>1</td><td>More temporary tools inside that tree: Perl, Python, bison, Texinfo.</td><td>13 min</td></tr>
-        <tr><td>2</td><td>The system itself, toolchain first. Only stage 2 goes into an image, and every library it links must come from stage 2.</td><td>~1 h</td></tr>
-      </tbody>
-    </table>
-  </section>
-
-  <hr class="rule">
-
-  <section class="section" aria-labelledby="roadmap">
-    <h2 class="section__title" id="roadmap"><span class="sig">$</span>cat ROADMAP.md</h2>
-    <p class="comment"># each milestone ends with something that boots and is checked, not with code that compiles.</p>
-    <ol class="roadmap">
-      <li class="is-done"><span class="roadmap__id">H0</span><span class="roadmap__what">Repository, architecture, build environment</span><span class="roadmap__state">done</span></li>
-      <li class="is-done"><span class="roadmap__id">H1</span><span class="roadmap__what">hideforge builds hideOS Minimal, which boots to a shell</span><span class="roadmap__state">done on x86_64</span></li>
-      <li class="is-done"><span class="roadmap__id">H2</span><span class="roadmap__what">The seal: composefs, fs-verity, signed kernel images</span><span class="roadmap__state">done on x86_64</span></li>
-      <li class="is-done"><span class="roadmap__id">H3</span><span class="roadmap__what">Whole-image updates and automatic rollback</span><span class="roadmap__state">done</span></li>
-      <li class="is-done"><span class="roadmap__id">H4</span><span class="roadmap__what">Real hardware: TPM disk encryption, Wi-Fi, suspend</span><span class="roadmap__state">done</span></li>
-      <li class="is-done"><span class="roadmap__id">H5</span><span class="roadmap__what">hideOS Workstation: COSMIC, Flatpak, containers for development</span><span class="roadmap__state">done</span></li>
-      <li class="is-now"><span class="roadmap__id">H6</span><span class="roadmap__what">NVIDIA as a signed extension; ARM64</span><span class="roadmap__state">NVIDIA's driver as a signed extension each update brings along; ARM64 next</span></li>
-      <li class="is-done"><span class="roadmap__id">H7</span><span class="roadmap__what">Installer, recovery, hideBoot</span><span class="roadmap__state">done</span></li>
-      <li class="is-done"><span class="roadmap__id">H8</span><span class="roadmap__what">Rust replacements for the bridges, where there is a reason</span><span class="roadmap__state">hidelogin replaces elogind; eudev and dbus-daemon stay</span></li>
-    </ol>
-  </section>
-</main>
-
-<footer class="footer">
-  <div class="wrap">
-    <div class="footer__card">
-      <div class="footer__accent"></div>
-      <div class="footer__body">
-        <p>hideOS is open source under MIT or Apache-2.0, by <a href="https://youhide.com.br">youhide</a>, with <a href="https://github.com/youhide/oxinit">oxinit</a> and <a href="https://github.com/youhide/hideBoot">hideBoot</a>.</p>
-        <p>Its colours, on this page and in the system's default theme, are <a href="https://draculatheme.com">Dracula</a>'s, by Zeno Rocha and contributors, MIT.</p>
-        <p># not affiliated with System76, the COSMIC project or Dracula.</p>
-      </div>
-    </div>
-  </div>
-</footer>
+  <script src="main.js"></script>
 </body>
 </html>

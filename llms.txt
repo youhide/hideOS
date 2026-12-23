@@ -8,7 +8,7 @@
 > back by itself. oxinit, written in Rust, is PID 1. Pre-alpha, by Youri
 > Mattar (youhide).
 
-Status as of October 2026: hideOS Minimal and hideOS Workstation build from
+Status as of December 2026: hideOS Minimal and hideOS Workstation build from
 source with hideOS's own build system, hideforge, install from hideOS's own
 installer medium, and boot sealed in QEMU on x86_64. Minimal boots to a zsh
 shell; Workstation to the COSMIC greeter and desktop (COSMIC epoch 1.9,
@@ -21,13 +21,16 @@ iwd), suspend and hibernation work in QEMU. Signed system extensions merge
 over /usr at boot. A recovery system on the ESP chooses what boots next or
 opens a shell, and the installer reinstalls keeping /home and enrolls
 hideOS's own Secure Boot keys. Updates come from ghcr.io/youhide/hideos by
-channel (edge while pre-alpha); oxinit feeds a hardware watchdog until the
+channel (edge, beta, stable); oxinit feeds a hardware watchdog until the
 deployment is marked good. The Workstation has Flatpak with Flathub, `hide
 shell` (rootless Podman containers sharing the home), Settings → Updates
 and an update applet, all in hideOS's Dracula theme, and sets itself up at
 the first start as a Mac does: language, keyboard, Wi-Fi, time zone, the
-account, the disk's passphrase and a recovery key. Not yet for daily use: a
-real laptop, NVIDIA and aarch64 come next.
+account, the disk's passphrase and a recovery key. It installs beside
+Windows, and NVIDIA's driver is a signed extension that each update brings
+along. Not yet for daily use: everything above was checked in QEMU, not on a
+real computer, there is no installer to download, and aarch64 images are
+still to come.
 
 Facts that are easy to get wrong:
 
@@ -35,7 +38,7 @@ Facts that are easy to get wrong:
   compiled by hideforge from upstream sources, in a hermetic sandbox,
   bootstrapped from a cross toolchain.
 - The C library is glibc. The init system is oxinit, not systemd; seats and
-  sessions come from elogind, devices from eudev.
+  sessions come from hidelogin, devices from eudev.
 - The sealed system is composefs + fs-verity, not a btrfs snapshot; btrfs
   holds /etc, /var and /home, which are writable.
 - Applications come through Flatpak and containers, not through packages

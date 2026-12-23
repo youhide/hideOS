@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="hideOS logo" width="64" height="64" viewBox="100 100 824 824">
+  <!-- assets/icons/hideos.svg, cropped to the tile. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#363949"/>
+      <stop offset="1" stop-color="#1f2029"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="350" y1="350" x2="674" y2="674">
+      <stop offset="0" stop-color="#bd93f9"/>
+      <stop offset="0.5" stop-color="#ff79c6"/>
+      <stop offset="1" stop-color="#8be9fd"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#body)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#sheen)" stroke-width="3"/>
+  <circle cx="512" cy="512" r="190" fill="none" stroke="url(#ring)" stroke-width="44"/>
+  <path d="M446 432 L526 512 L446 592" fill="none" stroke="#bd93f9" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="540" y="556" width="88" height="44" rx="22" fill="#50fa7b"/>
+</svg>

@@ -1,48 +1,58 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>System extensions · hideOS wiki</title>
-<meta name="description" content="A system extension adds files to /usr without changing the sealed image: a driver the base image should not carry (NVIDIA’s is the first), a security fix ahead…">
-<meta name="author" content="Youri Mattar">
-<meta name="theme-color" content="#282a36">
-<link rel="canonical" href="https://youhide.github.io/hideOS/wiki/System-extensions.html">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="icon" href="../favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="stylesheet" href="../style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System extensions · hideOS wiki</title>
+  <meta name="description" content="A system extension adds files to /usr without changing the sealed image: a driver the base image should not carry (NVIDIA’s is the first), a security fix ahead…">
+  <meta name="author" content="Youri Mattar">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#16171f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fffbeb" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://youhide.github.io/hideOS/wiki/System-extensions.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="hideOS">
+  <meta property="og:url" content="https://youhide.github.io/hideOS/wiki/System-extensions.html">
+  <meta property="og:title" content="System extensions · hideOS wiki">
+  <meta property="og:description" content="A system extension adds files to /usr without changing the sealed image: a driver the base image should not carry (NVIDIA’s is the first), a security fix ahead…">
+  <meta property="og:image" content="https://youhide.github.io/hideOS/sharing.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../tab-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="../tab.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../touch-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../wiki.css">
 </head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
+<body class="wiki">
+  <a class="skip" href="#content">Skip to the text</a>
 
-<header class="nav">
-  <div class="wrap wrap--wide nav__inner">
-    <a class="nav__brand" href="../">~/<span>hideOS</span></a>
-    <nav class="nav__links" aria-label="Project">
-<a href="index.html" aria-current="page">./wiki</a>
-<a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">./architecture</a>
-<a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">./roadmap</a>
-<a href="https://github.com/youhide/hideOS">./github</a>
+  <header class="nav">
+    <a class="brand" href="../"><img src="../logo.svg" alt="" width="30" height="30">hideOS</a>
+    <nav aria-label="Website">
+<a href="../#features">What it does</a>
+<a href="../#chain">How it starts</a>
+<a href="../#try">Try it</a>
+<a href="../#roadmap">Roadmap</a>
+<a href="index.html" aria-current="true">Wiki</a>
     </nav>
-    <details class="nav__menu">
-      <summary>menu</summary>
-      <nav aria-label="Project">
-<a href="index.html" aria-current="page">./wiki</a>
-<a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">./architecture</a>
-<a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">./roadmap</a>
-<a href="https://github.com/youhide/hideOS">./github</a>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav aria-label="Website">
+<a href="../#features">What it does</a>
+<a href="../#chain">How it starts</a>
+<a href="../#try">Try it</a>
+<a href="../#roadmap">Roadmap</a>
+<a href="index.html" aria-current="true">Wiki</a>
       </nav>
     </details>
-  </div>
-</header>
+    <a class="gh" href="https://github.com/youhide/hideOS">GitHub</a>
+  </header>
 
-<div class="wrap wrap--wide wiki">
-  <details class="wiki__toc wiki__toc--compact">
-    <summary>wiki/ <b>System extensions</b></summary>
-<nav class="toc" aria-label="Wiki pages">
-<p class="toc__title"><span class="sig">$</span>ls wiki/</p>
-<ol class="toc__pages">
+  <div class="layout">
+    <details class="pages" open>
+      <summary>All pages</summary>
+      <nav aria-label="Wiki">
+<ul>
 <li><a href="index.html">hideOS wiki</a></li>
 <li><a href="Building.html">Building</a></li>
 <li><a href="Testing.html">Testing</a></li>
@@ -51,7 +61,7 @@
 <li><a href="Disk-and-encryption.html">Disk and encryption</a></li>
 <li><a href="Install-and-recover.html">Install and recover</a></li>
 <li><a href="System-extensions.html" aria-current="page">System extensions</a>
-<ol class="toc__sections">
+<ul class="sections">
 <li><a href="#the-format">The format</a></li>
 <li><a href="#signing">Signing</a></li>
 <li><a href="#building-one">Building one</a></li>
@@ -59,45 +69,16 @@
 <li><a href="#at-boot">At boot</a></li>
 <li><a href="#updates-bring-them">Updates bring them</a></li>
 <li><a href="#nvidia">NVIDIA</a></li>
-</ol>
+</ul>
 </li>
 <li><a href="Applications.html">Applications</a></li>
 <li><a href="hideforge.html">hideforge</a></li>
 <li><a href="Development-notes.html">Development notes</a></li>
-</ol>
-</nav>
-  </details>
-  <aside class="wiki__toc wiki__toc--side">
-<nav class="toc" aria-label="Wiki pages">
-<p class="toc__title"><span class="sig">$</span>ls wiki/</p>
-<ol class="toc__pages">
-<li><a href="index.html">hideOS wiki</a></li>
-<li><a href="Building.html">Building</a></li>
-<li><a href="Testing.html">Testing</a></li>
-<li><a href="Boot-chain.html">Boot chain</a></li>
-<li><a href="Updates-and-rollback.html">Updates and rollback</a></li>
-<li><a href="Disk-and-encryption.html">Disk and encryption</a></li>
-<li><a href="Install-and-recover.html">Install and recover</a></li>
-<li><a href="System-extensions.html" aria-current="page">System extensions</a>
-<ol class="toc__sections">
-<li><a href="#the-format">The format</a></li>
-<li><a href="#signing">Signing</a></li>
-<li><a href="#building-one">Building one</a></li>
-<li><a href="#hide-ext">hide ext</a></li>
-<li><a href="#at-boot">At boot</a></li>
-<li><a href="#updates-bring-them">Updates bring them</a></li>
-<li><a href="#nvidia">NVIDIA</a></li>
-</ol>
-</li>
-<li><a href="Applications.html">Applications</a></li>
-<li><a href="hideforge.html">hideforge</a></li>
-<li><a href="Development-notes.html">Development notes</a></li>
-</ol>
-</nav>
-  </aside>
-  <main id="main" class="wiki__page">
-    <p class="prompt muted"><span class="prompt__sign">$</span>cat wiki/System-extensions.md</p>
-    <article class="prose">
+</ul>
+      </nav>
+    </details>
+    <main id="content" tabindex="-1">
+      <article class="prose">
 <h1 id="system-extensions">System extensions</h1>
 <p>A system extension adds files to <code>/usr</code> without changing the sealed image:
 a driver the base image should not carry (NVIDIA’s is the first), a
@@ -107,7 +88,7 @@ merges an extension only when hideOS signed it, and only over the system
 image it was built for. The design is
 <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#system-extensions">ARCHITECTURE.md, “System extensions”</a>;
 the status is ROADMAP H6.</p>
-<h2 id="the-format"><a class="h" href="#the-format" aria-hidden="true" tabindex="-1">##</a> The format</h2>
+<h2 id="the-format">The format<a class="anchor" href="#the-format" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>An extension is a composefs image in the same store as the system: every
 file’s content is an object checked by fs-verity, shared with the system
 where it is the same file. It travels as an OCI image, like an update:</p>
@@ -126,13 +107,13 @@ extension-release).</li>
 extensions are: hideOS already has a verified store, and an extension in it
 is mounted by the code that mounts the system — no loop devices, no second
 integrity mechanism.</p>
-<h2 id="signing"><a class="h" href="#signing" aria-hidden="true" tabindex="-1">##</a> Signing</h2>
+<h2 id="signing">Signing<a class="anchor" href="#signing" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>The signature is over the text <code>sha256:&lt;the extension's composefs image digest&gt;</code>, with RSA, PKCS #1 v1.5 and SHA-256: the key and scheme the UKI is
 signed with, so one key stands for “made by hideOS”. Today that is the
 development key; see <a href="Boot-chain.html">Boot chain</a>. Verification is hidecrypt’s
 (<a href="https://github.com/youhide/hideOS/blob/main/crates/hidecrypt/src/signature.rs">crates/hidecrypt/src/signature.rs</a>);
 signing is the build’s, with openssl.</p>
-<h2 id="building-one"><a class="h" href="#building-one" aria-hidden="true" tabindex="-1">##</a> Building one</h2>
+<h2 id="building-one">Building one<a class="anchor" href="#building-one" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">cargo xtask forge -- sysext NAME --image DIGEST --output DIR --sign /work/keys/dev
 </code></pre>
 <p>hideforge builds the recipe <code>NAME</code>, which must install under <code>/usr</code> only,
@@ -141,7 +122,7 @@ adds the extension-release file naming <code>DIGEST</code> (the system image, fr
 with <code>DIR/db.key</code> when <code>--sign</code> is given. The test extension is
 <a href="https://github.com/youhide/hideOS/blob/main/recipes/system/test/hello-sysext.toml">recipes/system/test/hello-sysext.toml</a>:
 one command, <code>hello-sysext</code>.</p>
-<h2 id="hide-ext"><a class="h" href="#hide-ext" aria-hidden="true" tabindex="-1">##</a> <code>hide ext</code></h2>
+<h2 id="hide-ext"><code>hide ext</code><a class="anchor" href="#hide-ext" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">hide ext add oci-archive:PATH     # or oci:DIR[:TAG]
 hide ext list
 hide ext remove NAME
@@ -178,7 +159,7 @@ next boot, and its objects at the next collection.</p>
 <p><code>add</code> and <code>remove</code> go through hideupd when it runs (<code>AddExtension</code>,
 <code>RemoveExtension</code>, polkit action <code>os.hide.update.extensions</code>); see
 <a href="Updates-and-rollback.html">Updates and rollback</a>.</p>
-<h2 id="at-boot"><a class="h" href="#at-boot" aria-hidden="true" tabindex="-1">##</a> At boot</h2>
+<h2 id="at-boot">At boot<a class="anchor" href="#at-boot" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>hidestage, after it has mounted the system and before it binds the
 writable subvolumes, takes each record in <code>/hideos/extensions</code> and merges
 the extension only when all three hold
@@ -198,7 +179,7 @@ a boot.</p>
 <p>The record’s entry for the booting system is the one tried; a record from
 before entries named their system has one, tried on any system as before.</p>
 <p><code>cargo xtask sysext-test</code> checks the four cases; see <a href="Testing.html">Testing</a>.</p>
-<h2 id="updates-bring-them"><a class="h" href="#updates-bring-them" aria-hidden="true" tabindex="-1">##</a> Updates bring them</h2>
+<h2 id="updates-bring-them">Updates bring them<a class="anchor" href="#updates-bring-them" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>An extension is built for one system image, so an update needs the
 extension’s build for the image it brings. hideOS publishes each image’s
 extensions beside it, in the same repository, as <code>ext-&lt;name&gt;-&lt;image digest&gt;</code>, before the channel’s tag moves to the image (<code>cargo xtask publish</code>). <code>hide update</code> pulls the new image, then fetches the build of
@@ -208,7 +189,7 @@ was. Garbage collection drops the builds for systems no longer on the disk.</p>
 <p><code>cargo xtask registry-test</code> updates a machine with the test extension:
 the update waits while the registry has no build for the new image, brings
 it once there is one, and after a rollback the old build is merged again.</p>
-<h2 id="nvidia"><a class="h" href="#nvidia" aria-hidden="true" tabindex="-1">##</a> NVIDIA</h2>
+<h2 id="nvidia">NVIDIA<a class="anchor" href="#nvidia" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><a href="https://github.com/youhide/hideOS/blob/main/recipes/system/nvidia/nvidia.toml">recipes/system/nvidia/nvidia.toml</a>,
 for the Workstation, published with each of its images:</p>
 <ul>
@@ -234,21 +215,24 @@ NVIDIA GPU, and checks what can be checked without one: it merges; its
 modules are the running kernel’s and are indexed; <code>nvidia.ko</code> loads as far
 as finding no GPU; every library links; and the desktop still comes up,
 drawn by Mesa. A real NVIDIA machine is the rest of the check.</p>
-    </article>
-  </main>
-</div>
-
-<footer class="footer">
-  <div class="wrap wrap--wide">
-    <div class="footer__card">
-      <div class="footer__accent"></div>
-      <div class="footer__body">
-        <p># built from commit <code>628f232</code>. source: <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/System-extensions.md">docs/wiki/System-extensions.md</a>.</p>
-        <p># the wiki changes in the same commit as the work it describes; where it and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
-        <p>hideOS is open source under MIT or Apache-2.0, by <a href="https://youhide.com.br">youhide</a>.</p>
-      </div>
-    </div>
+      </article>
+      <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Install-and-recover.html"><span>Previous</span>Install and recover</a><a class="next" rel="next" href="Applications.html"><span>Next</span>Applications</a></nav>
+      <p class="edit">Built from commit <code>f4906ba</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/System-extensions.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+    </main>
   </div>
-</footer>
+
+  <footer>
+    <div class="brand"><img src="../logo.svg" alt="" width="24" height="24">hideOS</div>
+    <p>Free and open source, MIT or Apache-2.0, by <a href="https://github.com/youhide">youhide</a>.</p>
+    <nav aria-label="Elsewhere">
+      <a href="https://github.com/youhide/hideOS">GitHub</a>
+      <a href="https://github.com/youhide/hideOS/issues">Issues</a>
+      <a href="https://youhide.github.io/hideTerm/">hideTerm</a>
+      <a href="https://youhide.github.io/hideCore/">hideCore</a>
+      <a href="https://youhide.github.io/hideGit/">hideGit</a>
+    </nav>
+  </footer>
+
+  <script src="../wiki.js" defer></script>
 </body>
 </html>
