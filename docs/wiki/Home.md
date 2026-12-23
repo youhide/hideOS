@@ -15,7 +15,7 @@ decide, and the wiki is wrong.
 
 ## Status
 
-Pre-alpha, and only in QEMU, on x86_64:
+Pre-alpha, on x86_64:
 
 - hideOS **Minimal** (a shell) and **Workstation** (the COSMIC desktop)
   build from source with hideforge, and boot sealed from a disk that
