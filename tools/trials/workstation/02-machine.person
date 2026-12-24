@@ -1,6 +1,7 @@
 # A Linux machine, and the daemon after a kill.
 say() { echo "== $*"; }
 export PATH=$HOME/.hidecore/bin:/usr/lib/hidecore/docker/bin:$PATH
+grep "^$(id -un):" /etc/subuid /etc/subgid
 timeout 600 hidecore machine create --distro alpine one </dev/null; say "machine create $?"
 hidecore machine list
 timeout 60 hidecore shell one sh -c 'cat /etc/os-release | head -2; id -un; ls -d "$HOME"'; say "shell $?"

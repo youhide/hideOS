@@ -463,6 +463,9 @@ The image is for the system. Users do not install into it.
   hideCore's release, checked against its SHA-256, and not built here;
   hideCore's own programs are. Its daemon is a unit of the person's oxinit
   and starts with the session.
+  Its machines need user IDs of their own, which it has root set aside with
+  `usermod` elsewhere. There is none here, as accounts are hide's: `hide
+  setup` gives every person IDs for 64 machines beside the containers'.
 
 ### Passwords and tokens
 

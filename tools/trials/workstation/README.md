@@ -12,10 +12,10 @@ No account in here is real: the registry and its password are made here.
 | Step | What it is for |
 |---|---|
 | `01-keyring.person` | hideCore's set-up, then a login, push and pull with the password in the keyring and not in Docker's file |
-| `02-machine.person` | A Linux machine; hideCore's daemon killed, and back with its containers |
+| `02-machine.person` | A Linux machine, with the IDs `hide setup` gave and nothing asked; hideCore's daemon killed, and back with its containers |
 | a file `poweroff`, then `desktop-shell` again | A real restart and a new login |
 | `03-after-restart.person` | The password outlived the restart; with the keyring locked, a public image is still pulled, and a login asks |
 | a file `screenshot`, at once | Whether COSMIC asks for the keyring's password |
-| `04-end.person` | How that login ended with nobody answering |
+| `04-end.person` | How that login ended with nobody answering. hideCore 0.5.0 does not ask: it refuses at once and says why |
 | `poweroff`, `desktop-shell` | |
 | `05-logout.person` | After a logout the pull is refused |

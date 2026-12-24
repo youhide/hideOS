@@ -1920,7 +1920,7 @@ fn run_as_person(guest: &mut Guest, script: &str) -> Result<String, String> {
              setopt nonomatch; \
              for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
              envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
-             ( USERNAME={DEV_USER}; cd; env -i $envs sh /tmp/person.sh; print \"exit $?\" )"
+             ( USERNAME={DEV_USER}; cd ~{DEV_USER}; env -i $envs sh /tmp/person.sh; print \"exit $?\" )"
         ),
         Duration::from_secs(900),
     )
