@@ -210,6 +210,10 @@ Minimal.
 - [x] `hide shell`: toolbox-style rootless Podman containers sharing the
       home, the display and the session — `cargo xtask desktop-test` enters
       one as the person and finds the host's files there.
+- [x] hideTerm, the default terminal, hideGit and hideCore in the image, and
+      oo7 for their passwords: `cargo xtask desktop-test` opens each and runs
+      a container; Docker logins across restarts, a Linux machine and
+      hideCore's own `check-box.sh` by `tools/trials/workstation`.
 
 Done when: the Workstation installs, sets itself up at the first start,
 boots to the greeter and logs in to the COSMIC desktop, with Flatpak, the
