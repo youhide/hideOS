@@ -3,22 +3,36 @@
 //! users into — `hide shell` cannot start without one. `hide setup` gives a
 //! range at every boot to each person who has none, so that an account
 //! made anywhere — the installer, Settings — has one by its next login.
+//!
+//! The range holds more than containers need. hideCore's Linux machines
+//! have 65,536 IDs each, on top of its containers', and elsewhere it has the
+//! person run `usermod` as root for them. hideOS has no `usermod`: accounts
+//! are hide's, and so are their IDs, so they are there from the start.
 
 use std::ops::RangeInclusive;
 
-/// The first ID a range may start at, and each range's size: useradd's.
+/// The first ID a range may start at: useradd's.
 pub const START: u32 = 100_000;
-pub const COUNT: u32 = 65_536;
+/// What a distribution in a container, or in a machine, expects to have.
+/// It was also all that hideOS gave a person at first.
+pub const BLOCK: u32 = 65_536;
+/// A block for containers and one for each of 64 machines, which is what
+/// hideCore asks for.
+pub const COUNT: u32 = 65 * BLOCK;
 /// The user IDs of people, as opposed to system users and `nobody`.
 pub const PEOPLE: RangeInclusive<u32> = 1000..=59_999;
 
 /// The lines to append to `subid` — the contents of `/etc/subuid` or
-/// `/etc/subgid` — so that every person in `passwd` has a range. Each new
-/// range is the first block of `COUNT` at or above `START`, aligned to
-/// `COUNT`, that overlaps none already there.
+/// `/etc/subgid` — so that every person in `passwd` has `COUNT` IDs. Each
+/// new range is the first at or above `START`, in steps of `BLOCK`, that
+/// overlaps none already there.
+///
+/// Who has a single range of one `BLOCK` gets the rest as a second one, and
+/// what is on their disk keeps its IDs: the first range stays, and stays
+/// first. Any other range was set by hand and is the machine's own.
 pub fn additions(passwd: &str, subid: &str) -> String {
     let mut taken: Vec<(u64, u64)> = Vec::new();
-    let mut named: Vec<&str> = Vec::new();
+    let mut given: Vec<(&str, u64)> = Vec::new();
     for line in subid.lines() {
         let mut fields = line.trim().split(':');
         let (Some(name), Some(start), Some(count)) = (fields.next(), fields.next(), fields.next())
@@ -27,7 +41,7 @@ pub fn additions(passwd: &str, subid: &str) -> String {
         };
         if let (Ok(start), Ok(count)) = (start.parse::<u64>(), count.parse::<u64>()) {
             taken.push((start, start.saturating_add(count)));
-            named.push(name);
+            given.push((name, count));
         }
     }
     let mut out = String::new();
@@ -39,17 +53,30 @@ pub fn additions(passwd: &str, subid: &str) -> String {
         let Ok(uid) = uid.parse::<u32>() else {
             continue;
         };
-        if !PEOPLE.contains(&uid) || named.contains(&name) {
+        if !PEOPLE.contains(&uid) {
             continue;
         }
+        // By name or by number: newuidmap takes either.
+        let number = uid.to_string();
+        let mut theirs = given
+            .iter()
+            .filter(|(whose, _)| *whose == name || *whose == number)
+            .map(|&(_, count)| count);
+        let size = match (theirs.next(), theirs.next()) {
+            (None, _) => u64::from(COUNT),
+            (Some(count), None) if count == u64::from(BLOCK) => u64::from(COUNT - BLOCK),
+            _ => continue,
+        };
         let mut start = u64::from(START);
-        let size = u64::from(COUNT);
         while taken.iter().any(|&(a, b)| start < b && a < start + size) {
-            start += size;
+            start += u64::from(BLOCK);
+        }
+        // The last 32-bit ID is no ID: it means "none" to the kernel.
+        if start + size > u64::from(u32::MAX) {
+            continue;
         }
         taken.push((start, start + size));
-        named.push(name);
-        out.push_str(&format!("{name}:{start}:{COUNT}\n"));
+        out.push_str(&format!("{name}:{start}:{size}\n"));
     }
     out
 }
@@ -68,25 +95,42 @@ mod tests {
     fn each_person_gets_a_range_in_turn() {
         assert_eq!(
             additions(PASSWD, ""),
-            "youri:100000:65536\nana:165536:65536\n"
+            "youri:100000:4259840\nana:4359840:4259840\n"
         );
     }
 
     #[test]
-    fn a_person_with_a_range_keeps_it_and_the_rest_avoid_it() {
-        let subid = "youri:100000:65536\n";
-        assert_eq!(additions(PASSWD, subid), "ana:165536:65536\n");
-        // A range someone set by hand, anywhere, is avoided too.
+    fn a_range_set_by_hand_stays_and_the_rest_avoid_it() {
+        let subid = "youri:100000:200000\n";
+        assert_eq!(additions(PASSWD, subid), "ana:362144:4259840\n");
+        // By number too, and small.
+        let subid = "1000:100000:1000\n";
+        assert_eq!(additions(PASSWD, subid), "ana:165536:4259840\n");
         let subid = "other:150000:10\n";
         assert_eq!(
             additions(PASSWD, subid),
-            "youri:165536:65536\nana:231072:65536\n"
+            "youri:165536:4259840\nana:4425376:4259840\n"
         );
+    }
+
+    #[test]
+    fn who_has_the_one_block_of_before_gets_the_rest_beside_it() {
+        let before = "youri:100000:65536\nana:165536:65536\n";
+        let added = additions(PASSWD, before);
+        assert_eq!(added, "youri:231072:4194304\nana:4425376:4194304\n");
+        // Once: with it there is nothing more to give.
+        assert_eq!(additions(PASSWD, &format!("{before}{added}")), "");
     }
 
     #[test]
     fn nothing_to_add_when_everyone_has_one() {
-        let subid = "youri:100000:65536\nana:165536:65536\n";
+        let subid = additions(PASSWD, "");
+        assert_eq!(additions(PASSWD, &subid), "");
+    }
+
+    #[test]
+    fn no_range_goes_past_the_last_id() {
+        let subid = "other:100000:4294000000\n";
         assert_eq!(additions(PASSWD, subid), "");
     }
 }
