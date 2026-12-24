@@ -65,6 +65,9 @@ on one disk. Logs go to `target/logs/round-<test>.log`, one line per test
 to `target/logs/round.log`, and every guest's serial console as it comes
 to the lane's `target/logs/console-<pid>.log` — where to look while a test
 waits for a line. The default is one lane per two CPUs, at most three.
+Inside the builder (`HIDEOS_CONTAINER=none`) each lane has a mount
+namespace with its copy at `/src`, so the container has to be privileged,
+as the build needs anyway.
 
 On an eight-CPU Linux PC with KVM, a guest boots in seconds where the
 Mac's emulated Secure Boot takes minutes; `hw-test` took 2 minutes there

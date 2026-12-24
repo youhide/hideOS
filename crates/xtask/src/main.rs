@@ -6033,6 +6033,27 @@ const ROUND: &[&str] = &[
     "hw-test",
 ];
 
+/// `cargo xtask`, in a lane's copy of the checkout. A container of its own
+/// has the lane at /src. Inside the builder (`HIDEOS_CONTAINER=none`) every
+/// lane is in the one container, so each gets a mount namespace with its
+/// copy bound there: /src is the path hideforge hashes and what xtask
+/// writes into its commands, and the other lanes keep their own.
+fn lane_command(dir: &Path, inside: bool) -> Command {
+    if !inside {
+        let mut command = Command::new("cargo");
+        command.arg("xtask").current_dir(dir);
+        return command;
+    }
+    let mut command = Command::new("unshare");
+    command
+        .args(["--mount", "--propagation", "private", "sh", "-c"])
+        .arg("mount --bind \"$1\" /src && cd /src && shift && exec \"$@\"")
+        .arg("lane")
+        .arg(dir)
+        .args(["cargo", "xtask"]);
+    command
+}
+
 /// Runs tests side by side. A test owns its image directory — the disks,
 /// the firmware's variables, the logs — so each lane is a copy of the
 /// checkout, with its own `target/`, and runs its tests one at a time.
@@ -6102,6 +6123,7 @@ fn round(args: &[String]) -> Result<(), String> {
         build_image(arch, edition, version, "", None)?;
     }
 
+    let inside = container_runtime().as_deref() == Some(INSIDE);
     let mut dirs = Vec::new();
     for lane in 1..=lanes {
         let dir = root.join("target").join("lanes").join(lane.to_string());
@@ -6155,10 +6177,8 @@ fn round(args: &[String]) -> Result<(), String> {
                     let passed = fs::File::create(&log)
                         .and_then(|out| {
                             let err = out.try_clone()?;
-                            Command::new("cargo")
-                                .arg("xtask")
+                            lane_command(dir, inside)
                                 .args(test.split_whitespace())
-                                .current_dir(dir)
                                 .stdin(Stdio::null())
                                 .stdout(out)
                                 .stderr(err)
