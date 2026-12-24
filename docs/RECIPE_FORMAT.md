@@ -111,7 +111,9 @@ holds every download to a checksum the source itself pins:
 - `"cargo"`: every crates.io package in the `Cargo.lock` at the top of the
   source is downloaded, checked against the lockfile's SHA-256, unpacked into
   `/build/src/.hideforge-vendor`, and cargo is configured to use only that,
-  offline. The lockfile is inside the source archive, so the recipe's own
+  offline. Each gets an empty `[workspace]` in its manifest, so that a build
+  script that runs cargo on its own crate does not run into the source's
+  workspace. The lockfile is inside the source archive, so the recipe's own
   SHA-256 covers it. Git and other-registry dependencies are refused: they
   come with nothing to check them against.
 

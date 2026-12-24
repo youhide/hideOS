@@ -286,6 +286,7 @@ fn vendor_cargo(layout: &Layout, src: &Path, inside: &str) -> Result<()> {
         if !status.success() {
             bail!("unpacking {} {} failed", krate.name, krate.version);
         }
+        on_its_own(&dest)?;
         // Cargo checks vendored crates against this file. An empty file list
         // skips per-file checks, which the archive's checksum already covers.
         fs::write(
@@ -303,6 +304,42 @@ fn vendor_cargo(layout: &Layout, src: &Path, inside: &str) -> Result<()> {
         ),
     )?;
     Ok(())
+}
+
+/// Makes the vendored crate in `krate` a workspace of its own, with cargo's
+/// own remedy: an empty `[workspace]` in its manifest.
+///
+/// A build script may run cargo on its own crate: octocrab's reads its
+/// metadata. Cargo then looks for a workspace in the directories above, finds
+/// the one of the source, which does not list the crate, and refuses. In
+/// cargo's registry there is nothing above a crate to find. Vendoring outside
+/// the source would do too, but the path is in what rustc builds, and every
+/// Rust recipe's output would change with it.
+fn on_its_own(krate: &Path) -> Result<()> {
+    let manifest = krate.join("Cargo.toml");
+    let text =
+        fs::read_to_string(&manifest).with_context(|| format!("reading {}", manifest.display()))?;
+    if text.lines().any(|line| line.trim() == "[workspace]") {
+        return Ok(());
+    }
+    let alone = format!("{text}\n[workspace]\n");
+    fs::write(&manifest, &alone).with_context(|| format!("writing {}", manifest.display()))?;
+    // `cargo vendor` lists each file's checksum, and cargo compares.
+    let list = krate.join(".cargo-checksum.json");
+    if let Ok(sums) = fs::read_to_string(&list) {
+        fs::write(
+            &list,
+            sums.replace(&hex(text.as_bytes()), &hex(alone.as_bytes())),
+        )?;
+    }
+    Ok(())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Vendoring for lockfiles with git dependencies, which is most of COSMIC:
@@ -348,6 +385,9 @@ fn vendor_cargo_git(layout: &Layout, src: &Path, inside: &str, git: usize) -> Re
     // vendored, and fail much later, offline, in the sandbox.
     if !config.contains("replace-with") {
         bail!("cargo vendor printed no source replacement:\n{config}");
+    }
+    for krate in fs::read_dir(&vendor)? {
+        on_its_own(&krate?.path())?;
     }
     fs::create_dir_all(src.join(".cargo"))?;
     fs::write(
@@ -468,6 +508,45 @@ mod tests {
             newest_mtime(&dir.join("dest"), &copied).unwrap(),
             315_532_800
         );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cargo_takes_a_vendored_crate_for_one_on_its_own() {
+        let dir = std::env::temp_dir().join(format!("hideforge-vendor-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let krate = dir.join(".hideforge-vendor/inner-1.0.0");
+        fs::create_dir_all(krate.join("src")).unwrap();
+        fs::write(krate.join("src/lib.rs"), "").unwrap();
+        let manifest = "[package]\nname = \"inner\"\nversion = \"1.0.0\"\n";
+        fs::write(krate.join("Cargo.toml"), manifest).unwrap();
+        let sums = |of: &str| format!("{{\"files\":{{\"Cargo.toml\":\"{of}\"}}}}");
+        let list = krate.join(".cargo-checksum.json");
+        fs::write(&list, sums(&hex(manifest.as_bytes()))).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
+        // What octocrab's build script runs.
+        let metadata = || {
+            Command::new("cargo")
+                .args(["metadata", "--no-deps", "--offline", "--format-version=1"])
+                .current_dir(&krate)
+                .output()
+                .unwrap()
+        };
+        let before = metadata();
+        assert!(!before.status.success());
+        assert!(String::from_utf8_lossy(&before.stderr).contains("in a workspace when it's not"));
+
+        on_its_own(&krate).unwrap();
+        // A second time changes nothing: a crate may bring the table itself.
+        on_its_own(&krate).unwrap();
+        let after = metadata();
+        assert!(
+            after.status.success(),
+            "{}",
+            String::from_utf8_lossy(&after.stderr)
+        );
+        let written = fs::read(krate.join("Cargo.toml")).unwrap();
+        assert_eq!(fs::read_to_string(&list).unwrap(), sums(&hex(&written)));
         fs::remove_dir_all(&dir).unwrap();
     }
 
