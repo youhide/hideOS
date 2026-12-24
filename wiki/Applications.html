@@ -52,6 +52,7 @@
 <li><a href="System-extensions.html">System extensions</a></li>
 <li><a href="Applications.html" aria-current="page">Applications</a>
 <ul class="sections">
+<li><a href="#hideterm-hidegit-and-hidecore">hideTerm, hideGit and hideCore</a></li>
 <li><a href="#flatpak">Flatpak</a></li>
 <li><a href="#the-portals">The portals</a></li>
 <li><a href="#hide-shell">hide shell</a></li>
@@ -67,11 +68,42 @@
 <h1 id="applications">Applications</h1>
 <p>The image is the system’s; people do not install into it. Graphical
 applications come from Flatpak, and command-line and development tools are
-meant to live in containers. See
+meant to live in containers. Three applications are in the image itself:
+hideTerm, hideGit and hideCore. See
 <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#applications-and-development">ARCHITECTURE.md, “Applications and development”</a>.</p>
 <p>Everything on this page is in hideOS <strong>Workstation</strong> only. The recipes are
 in <a href="https://github.com/youhide/hideOS/tree/main/recipes/system/apps">recipes/system/apps</a>; ROADMAP H5 tracks what
 is done.</p>
+<h2 id="hideterm-hidegit-and-hidecore">hideTerm, hideGit and hideCore<a class="anchor" href="#hideterm-hidegit-and-hidecore" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>From <a href="https://github.com/youhide/hideOS/tree/main/recipes/system/hide">recipes/system/hide</a>, each from its own
+project’s release, compiled here without X11 and updated with the image. When
+one says that a newer version is out, it comes with a later hideOS.</p>
+<ul>
+<li><strong><a href="https://youhide.github.io/hideTerm/">hideTerm</a></strong> is the terminal,
+also for “Open in Terminal”. <code>cosmic-term</code> is not in the image.</li>
+<li><strong><a href="https://youhide.github.io/hideGit/">hideGit</a></strong>, with <code>git</code> and the ssh
+client it runs. Its GitHub token goes into the keyring.</li>
+<li><strong><a href="https://youhide.github.io/hideCore/">hideCore</a></strong> is Docker and Linux
+machines for a person, without root. Its daemon is a unit of the person’s
+oxinit, starts with the session and is started again if it ends. The system
+its containers run in comes with it, from its release. <code>hide shell</code> does not
+use it.</li>
+</ul>
+<p>What hideOS does for hideCore:</p>
+<ul>
+<li><strong>User IDs for its machines.</strong> <code>hide setup</code> gives every person 65 blocks of
+65,536 in <code>/etc/subuid</code> and <code>/etc/subgid</code> at boot, enough for 64 machines,
+so <code>hidecore machine create</code> asks nothing. A range set by hand stays.</li>
+<li><strong>Docker’s passwords in the keyring.</strong> <code>hidecore set-up</code> has Docker keep them
+in oo7, which opens with the login. With the keyring locked a login to a
+registry is refused: hideOS has no window yet that asks for its password,
+and logging in again opens it.</li>
+<li><strong>Many connections.</strong> oxinit lets a program open 524,288 files. With the
+kernel’s 4,096 a published port died at about 700 connections at once.</li>
+</ul>
+<p><code>cargo xtask desktop-test</code> opens the three and runs a container with the
+network. The rest is in
+<a href="https://github.com/youhide/hideOS/blob/main/tools/trials/workstation/README.md">tools/trials/workstation</a>.</p>
 <h2 id="flatpak">Flatpak<a class="anchor" href="#flatpak" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><a href="https://github.com/youhide/hideOS/blob/main/recipes/system/apps/flatpak.toml">flatpak.toml</a>, Flatpak 1.18.</p>
 <ul>
@@ -131,7 +163,7 @@ removed. Its image is <code>image =</code> in <code>/usr/lib/hide/shell.conf</co
 container only. <code>desktop-test</code> enters one; see <a href="Testing.html">Testing</a>.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="System-extensions.html"><span>Previous</span>System extensions</a><a class="next" rel="next" href="hideforge.html"><span>Next</span>hideforge</a></nav>
-      <p class="edit">Built from commit <code>20c1417</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Applications.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>5785051</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Applications.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 
