@@ -6,10 +6,10 @@ procs() { for p in /proc/[0-9]*; do case $(cat $p/comm 2>/dev/null) in cosmic-gr
 say "session $XDG_SESSION_ID"; loginctl list-sessions; procs
 grep -i -E "greeter|idle|logind" ~/.local/state/cosmic-session.log | tail -n 15
 state "at first"
-timeout 6 dbus-monitor --system "type='signal',interface='org.freedesktop.login1.Session'" > ~/lock-signals 2>&1 &
-sleep 2; loginctl lock-session; say "loginctl $?"; sleep 5
-grep -E "member=(Lock|Unlock)|rror" ~/lock-signals; state "after the command"
-loginctl unlock-session; say "unlock $?"; sleep 4; state "after unlock-session"
+# Named: this script runs outside the session's cgroup, so it has none of its own.
+sleep 2; loginctl lock-session $XDG_SESSION_ID; say "loginctl $?"; sleep 5
+state "after the command"
+loginctl unlock-session $XDG_SESSION_ID; say "unlock $?"; sleep 4; state "after unlock-session"
 # Idle for 20 seconds instead of 15 minutes; put back at the end.
 conf=~/.config/cosmic/com.system76.CosmicIdle/v1; mkdir -p $conf
 ls $conf; [ -e $conf/screen_off_time ] && cp $conf/screen_off_time ~/screen_off_time.before

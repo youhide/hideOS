@@ -2231,6 +2231,54 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             &out,
         );
 
+        // The lock screen, after five seconds without input rather than
+        // COSMIC's fifteen minutes: cosmic-idle turns the screen off and
+        // runs its lock command, hidelogin tells the session, and
+        // cosmic-greeter takes the screen. Its lock file says that it has.
+        let lock_file = "/run/user/1000/cosmic-greeter-*.lock(N)";
+        let idle = format!("/home/{DEV_USER}/.config/cosmic/com.system76.CosmicIdle");
+        let out = guest.run(
+            &format!(
+                "( USERNAME={DEV_USER}; mkdir -p {idle}/v1; print 'Some(5000)' > {idle}/v1/screen_off_time ); \
+                 for i in {{1..60}}; do l=({lock_file}); (( $#l )) && break; sleep 1; done; \
+                 rm {idle}/v1/screen_off_time; (( $#l )) && print is-locked; \
+                 grep -a greeter /home/{DEV_USER}/.local/state/cosmic-session.log | tail -n 8"
+            ),
+            Duration::from_secs(90),
+        )?;
+        let locked = out.contains("is-locked");
+        let mut answer = |password: &str| -> Result<String, String> {
+            // The first key only turns the screen on.
+            send("sendkey shift")?;
+            thread::sleep(Duration::from_secs(3));
+            for c in password.chars() {
+                send(&format!("sendkey {}", qcode(c)?))?;
+                thread::sleep(Duration::from_millis(100));
+            }
+            send("sendkey ret")?;
+            guest.run(
+                &format!(
+                    "for i in {{1..10}}; do l=({lock_file}); (( $#l )) || break; sleep 1; done; \
+                     (( $#l )) && print is-locked || print is-open"
+                ),
+                minute,
+            )
+        };
+        let (wrong, right) = if locked {
+            (answer("nope")?, answer(DEV_USER)?)
+        } else {
+            (String::new(), String::new())
+        };
+        check(
+            "without input the screen locks, and only the person's password opens it",
+            locked && wrong.contains("is-locked") && right.contains("is-open"),
+            &format!("{out}\nafter a wrong password: {wrong}\nafter the right one: {right}"),
+        );
+        if locked && !right.contains("is-open") {
+            // What comes next needs the desktop.
+            guest.run("loginctl unlock-session $(loginctl list-sessions | awk '$3 == \"hide\" {print $1}')", minute)?;
+        }
+
         // The power button, as on a Mac: COSMIC asks, and after its
         // countdown the machine goes down, through logind and oxinit, with
         // the session up.

@@ -144,6 +144,10 @@ impl Manager {
         }
     }
 
+    /// Named here, as zbus would make it `GetSessionByPid`: COSMIC's lock
+    /// screen asks this first, and without an answer it ends, and nothing
+    /// locks.
+    #[zbus(name = "GetSessionByPID")]
     async fn get_session_by_pid(
         &self,
         pid: u32,
@@ -973,6 +977,66 @@ pub async fn announce(sleep: bool, start: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What ARCHITECTURE.md's survey says is called, letter by letter: a
+    /// name off by its case is a method nobody finds.
+    #[test]
+    fn the_names_are_loginds() {
+        use zbus::object_server::Interface;
+        let daemon = crate::daemon::Daemon::new(Default::default());
+        let shared: Shared = std::sync::Arc::new(std::sync::Mutex::new(daemon));
+        let mut manager = String::new();
+        Manager {
+            shared: shared.clone(),
+        }
+        .introspect_to_writer(&mut manager, 0);
+        let mut session = String::new();
+        SessionObject { shared, id: None }.introspect_to_writer(&mut session, 0);
+        let missing = |xml: &str, names: &[&str]| -> Vec<String> {
+            names
+                .iter()
+                .filter(|n| !xml.contains(&format!("name=\"{n}\"")))
+                .map(|n| (*n).to_owned())
+                .collect()
+        };
+        assert_eq!(
+            missing(
+                &manager,
+                &[
+                    "GetSession",
+                    "GetSessionByPID",
+                    "GetSeat",
+                    "GetUser",
+                    "PowerOff",
+                    "Reboot",
+                    "Suspend",
+                    "SetRebootToFirmwareSetup",
+                    "Inhibit",
+                    "LidClosed",
+                    "PrepareForSleep",
+                    "PrepareForShutdown",
+                ]
+            ),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            missing(
+                &session,
+                &[
+                    "Lock",
+                    "Unlock",
+                    "SetBrightness",
+                    "SetType",
+                    "Id",
+                    "Class",
+                    "Type",
+                    "Active",
+                    "User",
+                ]
+            ),
+            Vec::<String>::new()
+        );
+    }
 
     #[test]
     fn session_paths_are_escaped_as_logind_escapes_them() {

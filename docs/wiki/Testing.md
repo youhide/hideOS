@@ -220,7 +220,8 @@ on seat0, in a cgroup its user owns, and active as polkit sees it; the
 sound card — QEMU's, heard by nobody — is the person's, and their
 PipeWire plays to it; hideGit and hideCore open and stay up, and hideCore
 runs a container with the network; `hide shell` enters a container; polkit asks an administrator's password and
-takes it; the power button asks rather than powering off, and the
+takes it; without input the screen locks, a wrong password leaves it locked
+and the person's own opens it; the power button asks rather than powering off, and the
 machine powers off by itself at the end of COSMIC's countdown, within a
 minute, with the session up. A second boot logs in again and checks that
 COSMIC's Suspend action suspends and the clock wakes the machine — last,
