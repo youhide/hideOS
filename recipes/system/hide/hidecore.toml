@@ -16,14 +16,14 @@
 # has the support, both come from that one, and the agent is not built here.
 [package]
 name = "hidecore"
-version = "0.4.1+b932e78"
+version = "0.4.1+f42cd14"
 description = "hideCore, containers and Linux machines without root"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideCore"
 
 [[source]]
-url = "https://github.com/youhide/hideCore/archive/b932e7867f177b7f7e906fb372bdb371455b55c1.tar.gz"
-sha256 = "9b9411a539660276a51d1e707b82792172ba990ed2faa3d459411e8dad23e192"
+url = "https://github.com/youhide/hideCore/archive/f42cd148ca86e7591fcabd3828d5c4f038a0c7a2.tar.gz"
+sha256 = "ca94cee147c8f9f62493341a189e8c1af6eb5a0e0a84d079388ae1f550dfb8ce"
 
 # Against the release's SHA256SUMS.
 [[source]]
