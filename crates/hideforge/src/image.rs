@@ -564,20 +564,7 @@ fn write_payload(
         output.join(&uki_name),
     )?;
 
-    let tar = fs::File::create(output.join("payload.tar"))?;
-    run(Command::new("tar")
-        .args([
-            "--create",
-            "--sort=name",
-            "--owner=0",
-            "--group=0",
-            "--numeric-owner",
-        ])
-        .args(["--mtime=@0", "--directory"])
-        .arg(&stage)
-        .args(["repo", "etc", "esp", "image.digest"])
-        .stdout(tar))
-    .context("archiving the payload")?;
+    crate::payload::archive(&stage, &output.join("payload.tar"))?;
     println!(
         "  payload {} (sha256:{digest})",
         output.join("payload.tar").display()

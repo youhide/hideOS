@@ -29,6 +29,10 @@
 //!                         build NAME, which installs under /usr only, as a
 //!                         system extension for the system image DIGEST:
 //!                         an OCI archive, its digest signed with DIR/db.key
+//!   payload OCI-DIR:TAG BOOT-MANAGER.EFI OUTPUT-DIR [CONSOLE]
+//!                         what hide install installs, from an image that is
+//!                         built, a published one: see tools/disk-from-image.
+//!                         CONSOLE, tty0 or hvc0, instead of the serial port
 //! ```
 //!
 //! Building needs Linux, root and a writable work directory, which is what the
@@ -91,6 +95,24 @@ fn run(args: &[String]) -> Result<i32> {
         Some("__sandbox") => return sandbox::outer(args.get(1..).unwrap_or_default()),
         #[cfg(target_os = "linux")]
         Some("__sandbox-init") => return sandbox::init(args.get(1..).unwrap_or_default()),
+        // No recipes and no build store either: an image that is built.
+        #[cfg(target_os = "linux")]
+        Some("payload") => {
+            let (image, boot_manager, output, console) = match args.get(1..).unwrap_or_default() {
+                [image, manager, output] => (image, manager, output, None),
+                [image, manager, output, console] => (image, manager, output, Some(console)),
+                _ => bail!(
+                    "usage: hideforge payload OCI-DIR:TAG BOOT-MANAGER.EFI OUTPUT-DIR [CONSOLE]"
+                ),
+            };
+            payload::from_image(
+                image,
+                boot_manager.as_ref(),
+                output.as_ref(),
+                console.map(String::as_str),
+            )?;
+            return Ok(0);
+        }
         _ => {}
     }
 
