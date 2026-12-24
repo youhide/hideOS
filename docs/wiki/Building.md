@@ -44,6 +44,26 @@ differ only in case: a kernel built in a macOS checkout is a kernel
 missing files. The volume lives on the container runtime's own Linux
 filesystem, which is case-sensitive and faster.
 
+xtask runs on Linux and macOS. On Windows, start the builder by hand and run
+xtask in it: `HIDEOS_CONTAINER=none` says that this is the builder already.
+The checkout is a clone in a volume, because the tests write large sparse
+disks beside the images.
+
+```sh
+docker volume create hideos-src
+docker run --rm -v hideos-src:/src hideos-builder:dev \
+    git clone https://github.com/youhide/hideOS /src
+docker run --rm -it --privileged \
+    -v hideos-src:/src -v hideos-work:/work \
+    -v hideos-cargo-registry:/usr/local/cargo/registry \
+    -e HIDEOS_CONTAINER=none \
+    -e HIDEFORGE_HOST_ID=$(docker image inspect --format '{{.Id}}' hideos-builder:dev) \
+    hideos-builder:dev cargo xtask desktop-test
+```
+
+Add `--device /dev/kvm` where the runtime has it. Without it QEMU emulates
+the processor, and a boot of the Workstation takes many times as long.
+
 ## An image
 
 ```sh

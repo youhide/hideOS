@@ -33,6 +33,10 @@ use std::time::{Duration, Instant};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
+    if let Err(message) = check_inside() {
+        eprintln!("error: {message}");
+        return ExitCode::FAILURE;
+    }
     let result = match args.first().map(String::as_str) {
         Some("doctor") => doctor(),
         Some("builder") => builder(args.get(1..).unwrap_or_default()),
@@ -370,6 +374,7 @@ fn doctor() -> Result<(), String> {
 
     let runtime = container_runtime();
     checks.push(match &runtime {
+        Some(runtime) if runtime == INSIDE => Check::Ok("this is the builder".to_owned()),
         Some(runtime) if daemon_reachable(runtime) => {
             Check::Ok(format!("{runtime} is installed and its daemon answers"))
         }
@@ -456,6 +461,9 @@ fn builder(args: &[String]) -> Result<(), String> {
     let root = workspace_root()?;
 
     match args.first().map(String::as_str) {
+        Some("build") if runtime == INSIDE => {
+            Err("the builder is built from outside of it".to_owned())
+        }
         Some("build") => {
             let context = root.join("tools").join("builder");
             run(Command::new(&runtime)
@@ -480,11 +488,48 @@ fn builder(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// `HIDEOS_CONTAINER=none`: this is the builder already, and what would run
+/// in one runs here. For a host xtask does not run on, Windows: the builder
+/// is started there by hand, with the mounts `builder_command` gives it, and
+/// has QEMU for the tests.
+const INSIDE: &str = "none";
+
+/// With `HIDEOS_CONTAINER=none`, that this looks like the builder. Its paths
+/// are written into what xtask runs, and hideforge would otherwise hash the
+/// `host` recipes without a builder and build all of them again.
+fn check_inside() -> Result<(), String> {
+    if env::var("HIDEOS_CONTAINER").as_deref() != Ok(INSIDE) {
+        return Ok(());
+    }
+    if workspace_root()? != Path::new("/src") || !Path::new("/work").is_dir() {
+        return Err(
+            "HIDEOS_CONTAINER=none is for inside the builder: the checkout at /src and the \
+             work volume at /work"
+                .to_owned(),
+        );
+    }
+    if env::var("HIDEFORGE_HOST_ID").map_or(true, |id| id.is_empty()) {
+        return Err(
+            "HIDEOS_CONTAINER=none needs HIDEFORGE_HOST_ID, the ID of the builder's image: \
+             `docker image inspect --format {{.Id}} hideos-builder:dev`"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// Runs its arguments, then gives `target/` the checkout's owner.
 const HAND_BACK: &str = "\"$@\"; status=$?; \
     chown -R \"$(stat -c %u:%g /src)\" /src/target 2>/dev/null; exit $status";
 
 fn builder_command(runtime: &str, root: &Path, interactive: bool) -> Command {
+    if runtime == INSIDE {
+        let mut command = Command::new("env");
+        command
+            .args(["CARGO_TARGET_DIR=/work/target", "HIDEFORGE_WORK=/work"])
+            .current_dir(root);
+        return command;
+    }
     let mut command = Command::new(runtime);
     command.args(["run", "--rm"]);
     if interactive {
@@ -555,7 +600,7 @@ fn builder_image_id(runtime: &str) -> Option<String> {
     (output.status.success() && !id.is_empty()).then_some(id)
 }
 
-/// `$HIDEOS_CONTAINER`, then docker, then podman.
+/// `$HIDEOS_CONTAINER`, then docker, then podman. `none` is `INSIDE`.
 fn container_runtime() -> Option<String> {
     if let Ok(runtime) = env::var("HIDEOS_CONTAINER") {
         return Some(runtime);
