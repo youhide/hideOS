@@ -1900,7 +1900,9 @@ fn desktop_shell(args: &[String]) -> Result<(), String> {
 }
 
 /// Runs `script` with `sh` in the guest, as the person whose session is up:
-/// with the environment of its panel, from their home.
+/// with the environment of its panel, from their home. The console is not its
+/// input: a program that takes it for the person's terminal, and that is run
+/// by `timeout`, in the background of it, is stopped by the kernel for good.
 fn run_as_person(guest: &mut Guest, script: &str) -> Result<String, String> {
     let minute = Duration::from_secs(60);
     // Over a serial console, so in lines it can take, and in an alphabet
@@ -1920,7 +1922,7 @@ fn run_as_person(guest: &mut Guest, script: &str) -> Result<String, String> {
              setopt nonomatch; \
              for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
              envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
-             ( USERNAME={DEV_USER}; cd ~{DEV_USER}; env -i $envs sh /tmp/person.sh; print \"exit $?\" )"
+             ( USERNAME={DEV_USER}; cd ~{DEV_USER}; env -i $envs sh /tmp/person.sh < /dev/null; print \"exit $?\" )"
         ),
         Duration::from_secs(900),
     )
