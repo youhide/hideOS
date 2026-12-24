@@ -164,7 +164,7 @@ pub(crate) fn follow(system: &str, source: Option<&str>) -> Result<()> {
         };
         let reference = format!("{repository}:ext-{name}-{system}");
         say(&format!("fetching {name} for the new system"));
-        let local = crate::registry::fetch(&reference).with_context(|| {
+        let local = crate::registry::fetch(&reference, |_| Ok(())).with_context(|| {
             format!(
                 "the update waits: there is no build of the {name} extension for this \
                  system yet ({reference})"

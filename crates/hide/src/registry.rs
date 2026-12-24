@@ -37,9 +37,14 @@ pub fn repository(image: &str) -> String {
     }
 }
 
+/// The manifest's word for the system the image holds, which hideforge
+/// writes there. Good enough to not fetch an image, never to trust one.
+const SYSTEM: &str = "os.hide.image.system";
+
 /// Fetches `image` into the cache and returns the `oci:` reference that
-/// pulls it from there.
-pub fn fetch(image: &str) -> Result<String> {
+/// pulls it from there. `wanted` is asked first, with the digest of the
+/// system in it where the manifest gives one, and its error ends the fetch.
+pub fn fetch(image: &str, wanted: impl Fn(&str) -> Result<()>) -> Result<String> {
     let (plain, name) = match image.strip_prefix("http://") {
         Some(rest) => (true, rest),
         None => (false, image),
@@ -55,12 +60,17 @@ pub fn fetch(image: &str) -> Result<String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    runtime.block_on(fetch_into(&reference, plain, &cache))?;
+    runtime.block_on(fetch_into(&reference, plain, &cache, wanted))?;
     say(&format!("fetched {image}"));
     Ok(format!("oci:{CACHE}:{TAG}"))
 }
 
-async fn fetch_into(reference: &Reference, plain: bool, cache: &Path) -> Result<()> {
+async fn fetch_into(
+    reference: &Reference,
+    plain: bool,
+    cache: &Path,
+    wanted: impl Fn(&str) -> Result<()>,
+) -> Result<()> {
     // rustls's cryptography: ring, chosen once for the process.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let protocol = if plain {
@@ -80,6 +90,9 @@ async fn fetch_into(reference: &Reference, plain: bool, cache: &Path) -> Result<
         .with_context(|| format!("fetching the manifest of {reference}"))?;
     let manifest: OciImageManifest =
         serde_json::from_slice(&raw).context("the manifest is not an OCI image manifest")?;
+    if let Some(system) = manifest.annotations.as_ref().and_then(|a| a.get(SYSTEM)) {
+        wanted(system.trim_start_matches("sha256:"))?;
+    }
     write_blob(cache, &digest, &raw).await?;
 
     let mut descriptors = vec![manifest.config.clone()];

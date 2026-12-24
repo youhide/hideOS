@@ -79,17 +79,20 @@ pub fn update(args: &[String]) -> Result<()> {
     let edition = booted_edition()?;
 
     // No image: this edition's on the configured channel.
+    let named = image.is_some();
     let image = match image {
         Some(image) => image,
         None => channel()?.image(&edition),
     };
     let local = if crate::registry::is_registry(&image) {
-        crate::registry::fetch(&image)?
+        // Asked of what the manifest says before two gigabytes are fetched,
+        // and again of what the image turns out to be.
+        crate::registry::fetch(&image, |digest| wanted(digest, &booted, named))?
     } else {
         image.clone()
     };
     say(&format!("pulling {image}"));
-    let pulled = pull(&local, &edition, &booted);
+    let pulled = pull(&local, &edition, &booted, named);
     crate::registry::clean();
     let pulled = pulled?;
     say(&format!("  image sha256:{}", pulled.digest));
@@ -119,7 +122,7 @@ pub fn update(args: &[String]) -> Result<()> {
     crash("commit")?;
 
     let ukis = list(&linux)?;
-    let kept: Vec<String> = deployment::keep(&ukis, short(&booted), &new.digest)
+    let kept: Vec<String> = deployment::keep(&ukis, short(&booted), new)
         .iter()
         .map(|u| u.file_name())
         .collect();
@@ -292,19 +295,27 @@ pub fn rollback() -> Result<()> {
     let esp = Esp::mount()?;
     let linux = esp.path().join("EFI/Linux");
     let ukis = list(&linux)?;
-    let current = ukis
+    // More than one when the image was taken again after going back from it,
+    // and the power went before the old entry was removed.
+    let running: Vec<&Uki> = ukis
         .iter()
-        .find(|u| booted.starts_with(&u.digest))
-        .context("the running deployment is not on the ESP")?;
+        .filter(|u| booted.starts_with(&u.digest))
+        .collect();
+    ensure!(
+        !running.is_empty(),
+        "the running deployment is not on the ESP"
+    );
     ensure!(
         ukis.iter()
             .any(|u| !booted.starts_with(&u.digest) && !u.is_bad()),
         "there is no other deployment to go back to"
     );
-    rename_durably(
-        &linux.join(current.file_name()),
-        &linux.join(current.bad().file_name()),
-    )?;
+    for current in running.iter().filter(|u| !u.is_bad()) {
+        rename_durably(
+            &linux.join(current.file_name()),
+            &linux.join(current.bad().file_name()),
+        )?;
+    }
     esp.unmount()?;
     say("the next boot goes back to the previous deployment");
     Ok(())
@@ -319,12 +330,36 @@ struct Pulled {
     new: Uki,
 }
 
-/// The deployment an image becomes on this machine, or why it does not.
-fn accept(uki_name: &str, digest: &str, edition: &str, booted: &str) -> Result<Uki> {
+/// Whether the image with this digest is one to take. Not the running one;
+/// and not one this machine went back from, by itself or by `hide rollback`,
+/// or the next update would bring back what the person just left — unless
+/// they name it with `--image`.
+fn wanted(digest: &str, booted: &str, named: bool) -> Result<()> {
     ensure!(
         digest != booted,
         "this image is the system that is running, sha256:{booted}"
     );
+    if named {
+        return Ok(());
+    }
+    let esp = Esp::mount()?;
+    let ukis = list(&esp.path().join("EFI/Linux"))?;
+    esp.unmount()?;
+    let mut same = ukis.iter().filter(|u| u.digest == short(digest)).peekable();
+    if let Some(left) = same.peek().map(|u| u.version)
+        && same.all(Uki::is_bad)
+    {
+        bail!(
+            "this machine went back from this image, version {left}; nothing was changed. \
+             The next newer one will be taken; `hide update --image` takes this one again"
+        );
+    }
+    Ok(())
+}
+
+/// The deployment an image becomes on this machine, or why it does not.
+fn accept(uki_name: &str, digest: &str, edition: &str, booted: &str, named: bool) -> Result<Uki> {
+    wanted(digest, booted, named)?;
     let named =
         Uki::parse(uki_name).context("the image's UKI is not named as a hideOS deployment")?;
     ensure!(
@@ -363,7 +398,7 @@ fn accept(uki_name: &str, digest: &str, edition: &str, booted: &str) -> Result<U
 /// regenerated image has to have that digest, or nothing is staged. The
 /// client never trusts an image it did not compute: the build signed the
 /// UKI, and the UKI is what the firmware checks.
-fn pull(image: &str, edition: &str, booted: &str) -> Result<Pulled> {
+fn pull(image: &str, edition: &str, booted: &str, named: bool) -> Result<Pulled> {
     use composefs::fsverity::{FsVerityHashValue, Sha256HashValue};
     use composefs::repository::Repository;
     use composefs_oci::{BootImageMatch, NullReporter, OciTransformOptions};
@@ -446,7 +481,7 @@ fn pull(image: &str, edition: &str, booted: &str) -> Result<Pulled> {
     );
 
     // Before /etc is touched: an image that is not taken adds nothing to it.
-    let new = accept(&uki_name, &digest, edition, booted)?;
+    let new = accept(&uki_name, &digest, edition, booted, named)?;
     if let Ok(etc) = tree.root.get_directory(std::ffi::OsStr::new("etc")) {
         merge_etc(&repo, &tree, etc, Path::new("/etc"), Path::new(""))?;
     }

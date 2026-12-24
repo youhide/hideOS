@@ -153,15 +153,17 @@ pub fn stands_before<'a>(ukis: &'a [Uki], new: &Uki) -> Option<&'a Uki> {
 
 /// Which deployments an update keeps on the ESP: the one running, the
 /// newest good one other than it (the way back), and the new one. Everything
-/// else may go.
-pub fn keep<'a>(ukis: &'a [Uki], booted: &str, new: &str) -> Vec<&'a Uki> {
+/// else may go, an exhausted entry of the same image included: an image
+/// taken again after going back from it is there once, with its attempts.
+pub fn keep<'a>(ukis: &'a [Uki], booted: &str, new: &Uki) -> Vec<&'a Uki> {
+    let usable = ukis.iter().any(|u| u.digest == booted && !u.is_bad());
     let mut kept: Vec<&Uki> = ukis
         .iter()
-        .filter(|u| u.digest == booted || u.digest == new)
+        .filter(|u| u.digest == booted && !(usable && u.is_bad()) || *u == new)
         .collect();
     if let Some(fallback) = ukis
         .iter()
-        .filter(|u| u.digest != booted && u.digest != new && u.counter.is_none())
+        .filter(|u| u.digest != booted && u.digest != new.digest && u.counter.is_none())
         .max_by_key(|u| u.version)
     {
         kept.push(fallback);
@@ -273,10 +275,46 @@ mod tests {
         .iter()
         .map(|n| Uki::parse(n).unwrap())
         .collect();
-        let kept: Vec<u64> = keep(&ukis, "cccccccccccc", "eeeeeeeeeeee")
+        let new = Uki::new_deployment("minimal", 14, "eeeeeeeeeeee");
+        let kept: Vec<u64> = keep(&ukis, "cccccccccccc", &new)
             .iter()
             .map(|u| u.version)
             .collect();
         assert_eq!(kept, [12, 11]);
+    }
+
+    #[test]
+    fn an_image_taken_again_is_kept_once() {
+        let ukis: Vec<Uki> = [
+            "hideos-minimal-13-dddddddddddd+0-3.efi",
+            "hideos-minimal-13-dddddddddddd+3.efi",
+            "hideos-minimal-12-cccccccccccc.efi",
+        ]
+        .iter()
+        .map(|n| Uki::parse(n).unwrap())
+        .collect();
+        let names = |booted: &str, new: &Uki| -> Vec<String> {
+            keep(&ukis, booted, new)
+                .iter()
+                .map(|u| u.file_name())
+                .collect()
+        };
+        let again = Uki::new_deployment("minimal", 13, "dddddddddddd");
+        assert_eq!(
+            names("cccccccccccc", &again),
+            [
+                "hideos-minimal-13-dddddddddddd+3.efi",
+                "hideos-minimal-12-cccccccccccc.efi"
+            ]
+        );
+        // Running it, with the exhausted entry an earlier `hide` left.
+        let next = Uki::new_deployment("minimal", 14, "eeeeeeeeeeee");
+        assert_eq!(
+            names("dddddddddddd", &next),
+            [
+                "hideos-minimal-13-dddddddddddd+3.efi",
+                "hideos-minimal-12-cccccccccccc.efi"
+            ]
+        );
     }
 }

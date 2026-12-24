@@ -4628,6 +4628,14 @@ fn registry_test(args: &[String]) -> Result<(), String> {
             && !merged.contains("not merged"),
         &format!("{out}\n{merged}\n{log}"),
     );
+    let out = guest.run("hide update; print exit=$?", Duration::from_secs(600))?;
+    check(
+        "the channel's image is not taken back after a rollback, nor fetched",
+        out.contains("went back from this image")
+            && !out.contains("fetching")
+            && !out.contains("exit=0"),
+        &out,
+    );
     guest.type_line("poweroff")?;
     let started = Instant::now();
     while !guest.exited() && started.elapsed() < minute {
@@ -4898,11 +4906,26 @@ fn update_test(args: &[String]) -> Result<(), String> {
         let out = guest.run("hide rollback", minute)?;
         check("hide rollback", out.contains("goes back"), &out);
         reboot(guest)?;
-        let mut guest = boot_until_up(arch, &dir, &disk, None, &mut log)?;
+        let mut guest = boot_until_up(arch, &dir, &disk, Some(&next_image), &mut log)?;
         check(
             "N boots after the rollback",
             running_digest(&mut guest)? == n,
             &log,
+        );
+        let out = guest.run(
+            "hide update --image oci-archive:/dev/vdb; print exit=$?; hide status",
+            Duration::from_secs(300),
+        )?;
+        let entries: Vec<&str> = out
+            .lines()
+            .filter(|l| l.contains(&n1) && (l.contains(" bad ") || l.contains(" trying ")))
+            .collect();
+        check(
+            "N+1, named, is taken again, and is there once",
+            out.contains("exit=0")
+                && entries.len() == 1
+                && entries.iter().all(|l| l.contains(" trying ")),
+            &out,
         );
         drop(guest);
 

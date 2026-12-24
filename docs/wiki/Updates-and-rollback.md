@@ -72,7 +72,11 @@ edition: switching edition is meant to be `hide rebase`, which is not
 written yet. It also refuses an image older than one this machine has and
 would go on starting, since the boot manager takes the highest version: a
 machine moved from `edge` to `beta` or `stable` stays on what it has until
-that channel has a newer image. The client never trusts an image it did not compute itself:
+that channel has a newer image. And plain `hide update` does not take an
+image the machine went back from, by itself or by `hide rollback`: it waits
+for a newer one, unless `--image` names it. For an image from a registry,
+what the manifest says of it is asked before anything is fetched. The client
+never trusts an image it did not compute itself:
 the build signed the UKI, the firmware checks the UKI, and the UKI names
 the digest.
 

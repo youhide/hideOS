@@ -120,7 +120,8 @@ on a freshly installed disk:
 
 - a good update: staged through hideupd (which refuses anyone but root),
   collecting an orphaned object, N+1 boots and is marked good, N, now the
-  older one, is refused, `hide rollback` goes back to N;
+  older one, is refused, `hide rollback` goes back to N, and N+1 is taken
+  again when it is named;
 - an N+1 whose image cannot be mounted, one that hangs, one whose kernel
   panics: each tried three times, then N boots by itself and N+1 is marked
   bad;
@@ -173,7 +174,8 @@ and N+1's extension from a small read-only registry of xtask's own. On an
 installed N with the extension for N: plain `hide update` waits while the
 registry has no extension build for N+1; once it has, the update fetches
 the image and the build and commits; N+1 boots with its build merged; and
-after `hide rollback`, N boots with N's. See [[Updates and rollback]] and
+after `hide rollback`, N boots with N's, and plain `hide update` does not
+take N+1 back. See [[Updates and rollback]] and
 [[System extensions]].
 
 ### `nvidia-test`
