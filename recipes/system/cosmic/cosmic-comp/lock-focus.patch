@@ -1,0 +1,19 @@
+The lock screen gets the keyboard with no window open too. Without one, and
+with nothing focused, 1.9.0 takes the focus as right and never looks at the
+lock's surface: what is typed goes nowhere, and only a click into the
+password field lets the person in.
+
+From cosmic-comp's master, which has this line after epoch-1.9.0; to be
+dropped with the first release that has it.
+
+--- a/src/shell/focus/mod.rs
++++ b/src/shell/focus/mod.rs
+@@ -578,7 +578,7 @@
+                 let workspace = shell.active_space(&output).unwrap();
+                 let focus_stack = workspace.focus_stack.get(seat);
+ 
+-                if focus_stack.last().is_none() {
++                if focus_stack.last().is_none() && shell.session_lock.is_none() {
+                     continue; // Focus is valid
+                 } else {
+                     trace!("No previous window, focus fixup");

@@ -2238,11 +2238,14 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         // The fifteen minutes are written back rather than the file only
         // removed: cosmic-idle keeps the last value it read, and a lock
         // during the power button's question below cancels the question.
+        // The windows the checks above opened go first: on an empty desktop
+        // nothing has the keyboard, and the lock screen has to get it still.
         let lock_file = "/run/user/1000/cosmic-greeter-*.lock(N)";
         let idle = format!("/home/{DEV_USER}/.config/cosmic/com.system76.CosmicIdle");
         let out = guest.run(
             &format!(
-                "( USERNAME={DEV_USER}; mkdir -p {idle}/v1; print 'Some(5000)' > {idle}/v1/screen_off_time ); \
+                "for p in /proc/[0-9]*; do [[ $(<$p/comm) == (hideterm|hidegit|hidecore-ui) ]] && kill ${{p#/proc/}}; done 2>/dev/null; sleep 2; \
+                 ( USERNAME={DEV_USER}; mkdir -p {idle}/v1; print 'Some(5000)' > {idle}/v1/screen_off_time ); \
                  for i in {{1..60}}; do l=({lock_file}); (( $#l )) && break; sleep 1; done; \
                  print 'Some(900000)' > {idle}/v1/screen_off_time; sleep 1; rm {idle}/v1/screen_off_time; \
                  (( $#l )) && print is-locked; \
