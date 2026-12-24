@@ -1,0 +1,18 @@
+# The screen lock: by the command COSMIC's shortcut runs, then by itself.
+say() { echo "== $*"; }
+lock=$XDG_RUNTIME_DIR/cosmic-greeter-$XDG_SESSION_ID.lock
+state() { [ -e "$lock" ] && say "$1: locked" || say "$1: NOT locked"; }
+procs() { for p in /proc/[0-9]*; do case $(cat $p/comm 2>/dev/null) in cosmic-greeter|cosmic-idle|cosmic-session) echo "${p#/proc/} $(cat $p/comm) parent $(sed -n 's/^PPid:.//p' $p/status) $(sed -n 's/^0:://p' $p/cgroup)";; esac; done; }
+say "session $XDG_SESSION_ID"; loginctl list-sessions; procs
+grep -i -E "greeter|idle|logind" ~/.local/state/cosmic-session.log | tail -n 15
+state "at first"
+timeout 6 dbus-monitor --system "type='signal',interface='org.freedesktop.login1.Session'" > ~/lock-signals 2>&1 &
+sleep 2; loginctl lock-session; say "loginctl $?"; sleep 5
+grep -E "member=(Lock|Unlock)|rror" ~/lock-signals; state "after the command"
+loginctl unlock-session; say "unlock $?"; sleep 4; state "after unlock-session"
+# Idle for 20 seconds instead of 15 minutes; put back at the end.
+conf=~/.config/cosmic/com.system76.CosmicIdle/v1; mkdir -p $conf
+ls $conf; [ -e $conf/screen_off_time ] && cp $conf/screen_off_time ~/screen_off_time.before
+echo "Some(20000)" > $conf/screen_off_time; sleep 35; state "after 35 s without input"
+if [ -e ~/screen_off_time.before ]; then mv ~/screen_off_time.before $conf/screen_off_time; else rm $conf/screen_off_time; fi
+procs; tail -n 10 ~/.local/state/cosmic-session.log
