@@ -3,14 +3,14 @@
 # either. It does not replace itself in /usr/bin; updates are the image's.
 [package]
 name = "hideterm"
-version = "0.1.19"
+version = "0.1.20"
 description = "hideTerm, a GPU-accelerated terminal"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideTerm"
 
 [[source]]
-url = "https://github.com/youhide/hideTerm/archive/refs/tags/v0.1.19.tar.gz"
-sha256 = "d2bbae2aa14a84fcd4511284a40c1fb471216450c0d2173cf3fe343b33fe6042"
+url = "https://github.com/youhide/hideTerm/archive/refs/tags/v0.1.20.tar.gz"
+sha256 = "cbec97c5cfe3ecba482c63c0f4401040145ff8431ca77947a8ff27d56cc15d68"
 
 [depends]
 build = ["toolchain", "stage1-rust", "libxkbcommon", "wayland", "fontconfig", "freetype"]
@@ -27,7 +27,7 @@ install -Dm755 -t /usr/bin target/release/hideterm
 install -Dm644 -t /usr/share/applications assets/linux/hideterm.desktop
 install -Dm644 -t /usr/share/icons/hicolor/256x256/apps assets/icons/hideterm.png
 install -Dm644 -t /usr/share/icons/hicolor/scalable/apps assets/icons/hideterm.svg
-install -Dm644 -t /usr/share/licenses/hideterm LICENSE-MIT LICENSE-APACHE
+install -Dm644 -t /usr/share/licenses/hideterm LICENSE-MIT LICENSE-APACHE assets/fonts/LICENSE-DejaVu.txt
 # Linked against X11 after all, it would not start.
 if readelf -d /usr/bin/hideterm | grep -E "xcb|x11"; then exit 1; fi
 """
