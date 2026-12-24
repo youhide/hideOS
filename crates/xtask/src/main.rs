@@ -2115,18 +2115,22 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
              s=$(print $cg | grep -o '^/hidelogin.slice/session-[0-9]*'); \
              print owner=$(stat -c %U /sys/fs/cgroup$s); \
              print services=$(<$(print /sys/fs/cgroup$s/user-manager/oxinit.slice/pipewire.service/cgroup.controllers)); \
+             print files=$(sed -nE 's/^Max open files +([0-9]+) +([0-9]+).*/\\1-\\2/p' /proc/$comp/limits); \
              pkcheck --action-id org.freedesktop.login1.suspend --process $comp && print pk-active",
             minute,
         )?;
         check(
             "the session is hidelogin's: on seat0, in its own cgroup with controllers \
-             for its services, active for polkit",
+             for its services, active for polkit, and may open many files",
             out.lines()
                 .any(|l| l.contains(DEV_USER) && l.contains("seat0"))
                 && out.contains("cgroup=/hidelogin.slice/session-")
                 && out.contains(&format!("owner={DEV_USER}"))
                 // What a limit on one of the person's services needs.
                 && out.lines().any(|l| l.starts_with("services=") && l.contains("memory"))
+                // A container's published port takes several for each
+                // connection: with the kernel's 4096 it died at 700.
+                && out.contains("files=1024-524288")
                 && out.contains("pk-active"),
             &out,
         );
