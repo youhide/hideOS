@@ -19,6 +19,8 @@
 #[cfg(target_os = "linux")]
 mod client;
 #[cfg(target_os = "linux")]
+mod console_shell;
+#[cfg(target_os = "linux")]
 mod crypt;
 #[cfg(target_os = "linux")]
 mod daemon;
@@ -109,6 +111,8 @@ fn run(args: &[String]) -> anyhow::Result<()> {
         Some("setup") => setup::run(args.get(1..).unwrap_or_default()),
         #[cfg(target_os = "linux")]
         Some("swap") => power::swap(),
+        #[cfg(target_os = "linux")]
+        Some("console") => console_shell::run().map(|never| match never {}),
         #[cfg(target_os = "linux")]
         Some("tpm-enroll") => crypt::tpm_enroll(args.get(1..).unwrap_or_default()),
         #[cfg(target_os = "linux")]
@@ -233,6 +237,10 @@ const USAGE: &str = "usage: hide <command>
         Seal the encrypted root's key to this machine's TPM, for this boot
         chain, so the disk opens without a passphrase. --if-missing, at
         boot: only when nothing is sealed yet.
+
+    console
+        The shell on the console, unless the console is the screen and the
+        desktop's login screen is on it. Run at every boot.
 
     swap
         Turn the swap file on, and record where a hibernated system will be

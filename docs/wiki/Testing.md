@@ -141,6 +141,15 @@ resolve, that iwd answers on the bus, and that NetworkManager logs to
 oxlogd rather than the console. QEMU's user network gives DHCP and DNS;
 resolving a name needs the host to be online. One install, one boot.
 
+### `console-test`
+
+A machine without a serial port, which these images name as the console and
+most computers do not have: every write to it fails. Minimal boots so, with a
+screen and a keyboard and nothing else to read it by; a line typed on that
+keyboard makes a file and turns the machine off, and a second boot, with a
+serial port, finds the file. x86_64 only: QEMU's aarch64 machine always has
+its port.
+
 ### `power-test`
 
 Installs Minimal, checks the swap file is on and the kernel knows where to

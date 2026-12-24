@@ -3,7 +3,9 @@ description = "Login shell on the console"
 after       = ["banner"]
 
 [service]
-exec = "/usr/bin/zsh -l"
+# zsh, except on the screen of an edition that has a login screen: root's
+# shell, with no password, is not for whoever is in front of that.
+exec = "/usr/bin/hide console"
 # The console as this shell's controlling terminal, so job control and
 # Ctrl-C work. One unit on a machine declares it.
 tty  = true

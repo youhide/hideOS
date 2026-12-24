@@ -367,9 +367,11 @@ base reaches both in one release.
 **An edition is its contents and what it boots to.** Each image recipe
 installs the oxinit `default` target and nothing else: Minimal's requires
 `multi-user` (setup, the banner, a shell on the console); Workstation's adds
-the desktop's services and the greeter. That one file is why the contents
-are a recipe of their own — oxinit has no drop-ins, so two editions cannot
-share a closure that already decides the default.
+the desktop's services and the greeter. The console's shell is root's and asks
+for no password, so where the console is the screen the Workstation does not
+start it (`hide console`): the login screen is the way in there. That one file
+is why the contents are a recipe of their own — oxinit has no drop-ins, so two
+editions cannot share a closure that already decides the default.
 
 **Packages declare what they need in `/etc` and `/var`; the machine makes
 it.** System users come from `sysusers.d`, directories and links from
@@ -958,7 +960,9 @@ medium, which carries the whole system.
 the installer asks its questions and Minimal's login shell runs — is the
 screen. The kernel writes to the serial port too. Test images append
 `console=ttyS0`, which makes the serial port the console, so the tests can
-read and type.
+read and type. On a machine that does not have the console its command line
+names — the driver registers serial ports that are not there, and every write
+to one fails — hidestage puts the screen in its place.
 
 ### Disk images are installed, not assembled
 

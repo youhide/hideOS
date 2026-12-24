@@ -49,6 +49,7 @@ fn main() -> ExitCode {
         Some("seal-test") => seal_test(args.get(1..).unwrap_or_default()),
         Some("update-test") => update_test(args.get(1..).unwrap_or_default()),
         Some("net-test") => net_test(args.get(1..).unwrap_or_default()),
+        Some("console-test") => console_test(args.get(1..).unwrap_or_default()),
         Some("power-test") => power_test(args.get(1..).unwrap_or_default()),
         Some("crypt-test") => crypt_test(args.get(1..).unwrap_or_default()),
         Some("sysext-test") => sysext_test(args.get(1..).unwrap_or_default()),
@@ -117,6 +118,9 @@ fn usage() -> &'static str {
                                   step of an update
     net-test [--arch ARCH]        install Minimal and check that its network
                                   comes up: DHCP, DNS, iwd, logs
+    console-test                  boot Minimal on a machine without the serial
+                                  port its command line names: the screen has
+                                  to be the console
     power-test [--arch ARCH]      install Minimal, suspend it and wake it,
                                   hibernate it and resume it
     installer [--arch ARCH] [--edition E]
@@ -2687,6 +2691,85 @@ fn setup_test(args: &[String]) -> Result<(), String> {
     } else {
         Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
     }
+}
+
+/// A machine without the console its kernel was told of: the serial port,
+/// which these images name last and most computers do not have. The screen
+/// has to take its place, with the keyboard, and the boot go on. Nothing of
+/// that machine can be read from here but whether it still runs, so a file
+/// is made on it by its own keyboard, and looked for with a serial port.
+fn console_test(args: &[String]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::net::UnixStream;
+    let arch = find_arch(args)?;
+    if arch.name != "x86_64" {
+        return Err("x86_64 only: QEMU's aarch64 machine always has its serial port".to_owned());
+    }
+    let dir = image_dir(MINIMAL, arch)?;
+    build_image(arch, MINIMAL, image_version()?, "", None)?;
+    let disk = dir.join("console-test.raw");
+    install_disk(arch, MINIMAL, &disk)?;
+
+    let socket = env::temp_dir().join(format!("hideos-console-{}", process::id()));
+    let _ = fs::remove_file(&socket);
+    let mut command = disk_qemu(arch, MINIMAL, &dir, false)?;
+    command
+        .arg("-drive")
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
+        .args(["-vga", "none", "-device", "virtio-vga"])
+        .args(["-display", "none", "-serial", "none", "-monitor"])
+        .arg(format!("unix:{},server,nowait", socket.display()))
+        .stdin(Stdio::null());
+    println!("boot 1: no serial port, typing on the screen's console");
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("could not start {}: {e}", arch.qemu))?;
+    let started = Instant::now();
+    let mut gone = None;
+    // Typed again and again: when the shell is there to read it, nothing
+    // says. The last line turns the machine off, once the file is there.
+    while started.elapsed() < arch.timeout.max(Duration::from_secs(180)) {
+        thread::sleep(Duration::from_secs(10));
+        if let Ok(Some(status)) = child.try_wait() {
+            gone = Some(status);
+            break;
+        }
+        let Ok(mut monitor) = UnixStream::connect(&socket) else {
+            continue;
+        };
+        for c in "touch /var/by-keyboard && sync && poweroff".chars() {
+            let _ = monitor.write_all(format!("sendkey {}\n", qcode(c)?).as_bytes());
+            thread::sleep(Duration::from_millis(150));
+        }
+        let _ = monitor.write_all(b"sendkey ret\n");
+        thread::sleep(Duration::from_millis(500));
+    }
+    if gone.is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    let _ = fs::remove_file(&socket);
+
+    println!("boot 2: with a serial port, looking for what was typed");
+    let mut guest = Guest::boot_with(arch, &dir, &disk, false, None)?;
+    if !guest.wait_for("reached target default", arch.timeout) {
+        return Err(format!("the disk did not boot:\n{}", guest.output()));
+    }
+    guest.shell()?;
+    let out = guest.run(
+        "ls /var/by-keyboard; print status=$?",
+        Duration::from_secs(60),
+    )?;
+    if !out.contains("status=0") {
+        return Err(match gone {
+            Some(_) => "without a serial port the machine ended before its keyboard could be \
+                        used: the boot failed"
+                .to_owned(),
+            None => "without a serial port nothing typed on the screen arrived".to_owned(),
+        });
+    }
+    println!("  ok    without a serial port it boots, and the screen is the console");
+    Ok(())
 }
 
 fn net_test(args: &[String]) -> Result<(), String> {
@@ -6086,6 +6169,7 @@ const ROUND: &[&str] = &[
     "power-test",
     "net-test",
     "hw-test",
+    "console-test",
 ];
 
 /// `cargo xtask`, in a lane's copy of the checkout. A container of its own

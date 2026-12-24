@@ -22,6 +22,8 @@
     clippy::panic,
     clippy::indexing_slicing
 )]
+// They panic when the write fails, and the console is not ours to count on.
+#![cfg_attr(target_os = "linux", deny(clippy::print_stdout, clippy::print_stderr))]
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
 #[cfg(target_os = "linux")]

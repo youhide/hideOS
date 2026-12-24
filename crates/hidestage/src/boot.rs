@@ -2,6 +2,7 @@
 
 use std::convert::Infallible;
 use std::fs;
+use std::io::Write as _;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -35,6 +36,9 @@ const BINDS: &[(&str, &str)] = &[
 const SWAP: (&str, &str) = ("@swap", "swap");
 /// The ESP, where the TPM-sealed key is. `hide install` names it.
 const ESP_LABEL: &str = "hideos-esp";
+/// The screen's first terminal, by name: /dev/tty0 is whichever is in
+/// front, which the desktop changes.
+const SCREEN: &str = "/dev/tty1";
 /// How long to wait for the root partition to appear.
 const DEVICE_TIMEOUT: Duration = Duration::from_secs(30);
 /// fs-verity's identifier for SHA-256.
@@ -80,6 +84,7 @@ fn io(what: impl Into<String>) -> impl FnOnce(std::io::Error) -> BootError {
 /// become oxinit.
 pub fn run() -> Result<Infallible, BootError> {
     mount_pseudo_filesystems()?;
+    wire_console();
     say("hidestage: starting");
     say(&format!("hidestage: secure boot {}", secure_boot_state()));
 
@@ -167,6 +172,38 @@ fn mount_pseudo_filesystems() -> Result<(), BootError> {
         mount(source, target, fstype, flags, None).map_err(os(format!("mounting {target}")))?;
     }
     Ok(())
+}
+
+/// Makes the screen the console where the one the kernel chose is not there.
+///
+/// `console=ttyS0` names a serial port whether or not the machine has one:
+/// the driver registers its ports regardless, so `/dev/console` opens, and
+/// every write to it is an I/O error. A machine without a serial port —
+/// Apple's virtualization, most laptops — would boot with nobody told
+/// anything, and ask for the disk's passphrase where nobody can answer.
+///
+/// The screen's terminal goes over `/dev/console` itself, not only over
+/// this process's descriptors: the passphrase is asked there, and what
+/// oxinit starts opens it by name. /dev moves into the system with it.
+/// Whatever fails here is left as it was: a boot without a console is
+/// still a boot.
+fn wire_console() {
+    // An empty line, because only a write tells: the port opens, and
+    // answers for its settings, as if it were there.
+    if rustix::io::write(rustix::stdio::stderr(), b"\n") != Err(rustix::io::Errno::IO) {
+        return;
+    }
+    let Ok(screen) = rustix::fs::open(SCREEN, OFlags::RDWR | OFlags::NOCTTY, Mode::empty()) else {
+        return;
+    };
+    if rustix::io::write(&screen, b"\n").is_err() {
+        return;
+    }
+    let _ = mount_bind(SCREEN, "/dev/console");
+    let _ = rustix::stdio::dup2_stdin(&screen);
+    let _ = rustix::stdio::dup2_stdout(&screen);
+    let _ = rustix::stdio::dup2_stderr(&screen);
+    say("hidestage: the kernel's console cannot be written to; using the screen");
 }
 
 /// Starts the hardware watchdog and lets go of it without stopping it: the
@@ -386,6 +423,8 @@ pub fn emergency(message: &str) -> ! {
     }
 }
 
+/// One line on the console. Not `eprintln!`, which panics when the write
+/// fails: a console that cannot be written to is no reason not to boot.
 pub fn say(line: &str) {
-    eprintln!("{line}");
+    let _ = std::io::stderr().write_all(format!("{line}\n").as_bytes());
 }

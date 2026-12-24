@@ -22,5 +22,5 @@ workspace = true
 version = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = { workspace = true, features = ["fs", "mount", "process", "system", "thread", "termios"] }
+rustix = { workspace = true, features = ["fs", "mount", "process", "system", "thread", "termios", "stdio"] }
 composefs-ioctls = "0.9.3"

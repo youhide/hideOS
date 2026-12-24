@@ -15,6 +15,7 @@ pub mod bootentry;
 pub mod channel;
 pub mod clock;
 pub mod config;
+pub mod console;
 pub mod deployment;
 pub mod disks;
 pub mod firstboot;
