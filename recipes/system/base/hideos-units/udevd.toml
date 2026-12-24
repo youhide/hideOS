@@ -1,9 +1,16 @@
+# Forking, and not in the foreground: udevd forks once it listens to the
+# kernel and has read its rules, and that is how oxinit knows it is ready.
+# Started in the foreground it counted as ready before it had opened
+# anything, and now and then the trigger's events went out with nobody
+# listening. Nothing repeats them: the wired port, built into the kernel,
+# stayed unknown to NetworkManager for the whole boot.
 [unit]
 description = "Device manager"
 requires    = ["oxlogd"]
 after       = ["setup", "oxlogd"]
 
 [service]
-exec    = "/usr/bin/udevd"
+type    = "forking"
+exec    = "/usr/bin/udevd --daemon"
 restart = "on-failure"
 output  = "log"

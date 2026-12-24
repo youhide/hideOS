@@ -134,8 +134,8 @@ and keeps the disk to look at. See [[Updates and rollback]].
 
 ### `net-test`
 
-Installs Minimal and checks that NetworkManager connects the wired port by
-itself, writes `/etc/resolv.conf` with the DHCP server's DNS, that names
+Installs Minimal and checks that udevd listens before the devices are
+announced again, that NetworkManager connects the wired port by itself, writes `/etc/resolv.conf` with the DHCP server's DNS, that names
 resolve, that iwd answers on the bus, and that NetworkManager logs to
 oxlogd rather than the console. QEMU's user network gives DHCP and DNS;
 resolving a name needs the host to be online. One install, one boot.

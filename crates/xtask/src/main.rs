@@ -2709,6 +2709,16 @@ fn net_test(args: &[String]) -> Result<(), String> {
     if !guest.wait_for("reached target default", arch.timeout) {
         return Err(format!("the disk did not boot:\n{}", guest.output()));
     }
+    // Every boot shows this, where the port without a network is one boot in
+    // twenty: events replayed before udevd listens are lost.
+    let boot = guest.output();
+    let ready = boot.find("oxinit: udevd forked and is ready");
+    let trigger = boot.find("oxinit: started udev-trigger");
+    check(
+        "udevd listens before the devices are announced again",
+        ready.is_some() && trigger.is_some() && ready < trigger,
+        &format!("udevd ready at {ready:?}, udev-trigger started at {trigger:?}"),
+    );
     guest.shell()?;
     let out = guest.run(
         "for i in {1..60}; do [[ $(nmcli -c no -t -f STATE general) == connected ]] && break; \
