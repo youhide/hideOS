@@ -5623,16 +5623,22 @@ fn publish(args: &[String]) -> Result<(), String> {
 
 /// skopeo's credentials for ghcr.io, from gh's token, in a file only this
 /// user reads, in the checkout so the builder sees it at /src. The caller
-/// removes it.
+/// removes it. `GH_TOKEN` is taken first, as gh itself does: inside the
+/// builder (`HIDEOS_CONTAINER=none`) there is no gh to ask.
 fn ghcr_auth(root: &Path) -> Result<PathBuf, String> {
-    let token = Command::new("gh")
-        .args(["auth", "token"])
-        .output()
-        .map_err(|e| format!("running gh: {e}"))?;
-    if !token.status.success() {
-        return Err("gh has no token: `gh auth login`".to_owned());
-    }
-    let token = String::from_utf8_lossy(&token.stdout).trim().to_owned();
+    let token = match env::var("GH_TOKEN").map(|t| t.trim().to_owned()) {
+        Ok(token) if !token.is_empty() => token,
+        _ => {
+            let token = Command::new("gh")
+                .args(["auth", "token"])
+                .output()
+                .map_err(|e| format!("running gh: {e}"))?;
+            if !token.status.success() {
+                return Err("gh has no token: `gh auth login`".to_owned());
+            }
+            String::from_utf8_lossy(&token.stdout).trim().to_owned()
+        }
+    };
     let auth = root.join("target/.ghcr-auth.json");
     use std::os::unix::fs::OpenOptionsExt;
     let encoded = base64_encode(format!("youhide:{token}").as_bytes());

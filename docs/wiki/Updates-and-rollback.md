@@ -49,6 +49,7 @@ token, which need not be on the same machine. `publish --prepare` builds
 the image's extensions where the store is and records which system they
 were built for; copied with the image, `target/images/E-ARCH/`, to where
 gh is, `publish` pushes them as they are rather than building again.
+Inside the builder there is no gh, so `GH_TOKEN` is taken when it is set.
 
 ## `hide update`
 
