@@ -41,7 +41,8 @@ fn carried(path: &str) -> bool {
 /// named by the archive's SHA-256, and returns the digest. `None` when
 /// `root` is not a git checkout.
 ///
-/// The archive is deterministic: sorted names, no owners, no timestamps. The
+/// The archive is deterministic: sorted names, one mode, no owners, no
+/// timestamps. The
 /// same files give the same digest on every machine.
 pub fn snapshot(root: &Path, layout: &Layout) -> Result<Option<String>> {
     let listing = Command::new("git")
@@ -102,6 +103,9 @@ pub fn snapshot(root: &Path, layout: &Layout) -> Result<Option<String>> {
         .arg(root)
         .args(["--create", "--sort=name"])
         .args(["--owner=0", "--group=0", "--numeric-owner", "--mtime=@0"])
+        // A checkout in a Windows folder has every file executable, and
+        // another umask makes other modes. None of these files is run.
+        .arg("--mode=0644")
         .arg("--file")
         .arg(&partial)
         .args(["--null", "--files-from=-"])
@@ -134,7 +138,36 @@ pub fn snapshot(root: &Path, layout: &Layout) -> Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::carried;
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[test]
+    fn the_modes_of_a_checkout_do_not_change_its_digest() {
+        let dir = std::env::temp_dir().join(format!("hideforge-modes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let root = dir.join("checkout");
+        fs::create_dir_all(root.join("crates")).unwrap();
+        let git = |args: &[&str]| {
+            let status = Command::new("git").arg("-C").arg(&root).args(args).status();
+            assert!(status.unwrap().success());
+        };
+        git(&["init", "--quiet"]);
+        for name in ["Cargo.toml", "Cargo.lock", "crates/lib.rs"] {
+            fs::write(root.join(name), name).unwrap();
+        }
+        git(&["add", "."]);
+        let layout = Layout::new(dir.join("work"));
+        let digest = |mode| {
+            for name in ["Cargo.toml", "Cargo.lock", "crates/lib.rs"] {
+                fs::set_permissions(root.join(name), fs::Permissions::from_mode(mode)).unwrap();
+            }
+            snapshot(&root, &layout).unwrap().unwrap()
+        };
+        assert_eq!(digest(0o644), digest(0o777));
+        assert_eq!(digest(0o644), digest(0o664));
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_tool_is_carried_as_its_manifest_alone() {
