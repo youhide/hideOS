@@ -10,26 +10,26 @@
 # sources are of one version, as the daemon and the agent have to be.
 [package]
 name = "hidecore"
-version = "0.5.0"
+version = "0.5.1"
 description = "hideCore, containers and Linux machines without root"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideCore"
 
 [[source]]
-url = "https://github.com/youhide/hideCore/archive/refs/tags/v0.5.0.tar.gz"
-sha256 = "ee8b369020d845f555c042d72f8e3369a2ebea89f46d5d7c3d3248a2c5f230d2"
+url = "https://github.com/youhide/hideCore/archive/refs/tags/v0.5.1.tar.gz"
+sha256 = "b3bfc31575774467e20f332a2c696f5943d2c9783b3aff5ca8e949fb615a9ff0"
 
 # Against the release's SHA256SUMS.
 [[source]]
-url = "https://github.com/youhide/hideCore/releases/download/v0.5.0/hidecore_0.5.0_amd64.deb"
-sha256 = "1321a20f9bff5b35d33730ea5555b72d3d7d4b84af6abfeb46ec7c95148f9e51"
+url = "https://github.com/youhide/hideCore/releases/download/v0.5.1/hidecore_0.5.1_amd64.deb"
+sha256 = "caa3630f4924d405dc80fc1a50a2d7d683c382702b1cdcbfcbdac777478a0b30"
 dest = "package"
 extract = false
 arch = "x86_64"
 
 [[source]]
-url = "https://github.com/youhide/hideCore/releases/download/v0.5.0/hidecore_0.5.0_arm64.deb"
-sha256 = "fa68a52d94a5e67c68020c3c9040b45e250dda261027f026c71b7c4119ba2a20"
+url = "https://github.com/youhide/hideCore/releases/download/v0.5.1/hidecore_0.5.1_arm64.deb"
+sha256 = "709bf8106c484caab5a5202e74059015b275b041c6cfc75137cf5ee4c7955bf4"
 dest = "package"
 extract = false
 arch = "aarch64"
