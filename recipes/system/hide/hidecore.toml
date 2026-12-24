@@ -61,12 +61,12 @@ from=package/root/usr/lib/hidecore
 agent=target/$musl/release/hidecore-guest
 cp -a "$from/docker" "$from/licenses.json" $app/
 install -Dm755 -t $app/guest "$agent" "$from"/guest/pasta*
-mkdir base
-tar -xzf "$from/guest/base.tar.gz" -C base
-test -x base/sbin/hidecore-guest
-install -m755 "$agent" base/sbin/hidecore-guest
-tar -C base --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . \\
-    | gzip -9n > $app/guest/base.tar.gz
+# In the archive, without unpacking the rest: it stays as it was published.
+gzip -dc "$from/guest/base.tar.gz" > base.tar
+tar --delete -f base.tar ./sbin/hidecore-guest
+install -Dm755 "$agent" agent/sbin/hidecore-guest
+tar -rf base.tar -C agent --mtime=@0 --owner=0 --group=0 --numeric-owner ./sbin/hidecore-guest
+gzip -9n < base.tar > $app/guest/base.tar.gz
 chown -R 0:0 $app
 
 mkdir -p /usr/bin
