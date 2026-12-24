@@ -51,6 +51,10 @@ impl Action {
 pub struct Config {
     /// The power key is COSMIC's, which asks: hidelogin leaves it alone.
     pub power_key: Action,
+    /// The power key while nobody is signed in. COSMIC's login screen does
+    /// nothing with it, and a virtual machine is turned off by it: whoever
+    /// presses it there has no work to be asked about.
+    pub power_key_login: Action,
     pub lid_switch: Action,
     /// The lid closed with an external display, which COSMIC also takes
     /// for itself with a block inhibitor while it uses one.
@@ -63,6 +67,7 @@ impl Default for Config {
     fn default() -> Config {
         Config {
             power_key: Action::Ignore,
+            power_key_login: Action::PowerOff,
             lid_switch: Action::Suspend,
             lid_switch_docked: Action::Ignore,
             inhibit_delay_max: Duration::from_secs(5),
@@ -93,6 +98,8 @@ impl Config {
                 };
                 match key {
                     "HandlePowerKey" => config.power_key = action()?,
+                    // hideOS's own: logind has one setting for both.
+                    "HandlePowerKeyAtLogin" => config.power_key_login = action()?,
                     "HandleLidSwitch" => config.lid_switch = action()?,
                     "HandleLidSwitchDocked" => config.lid_switch_docked = action()?,
                     "InhibitDelayMaxSec" => {
@@ -117,12 +124,20 @@ impl Config {
     /// What to do when `button` is pressed: nothing while a session holds
     /// it with a block inhibitor — COSMIC takes the lid while it shows on
     /// an external display — and otherwise what the configuration says.
-    pub fn action_for(&self, button: Button, docked: bool, inhibited: bool) -> Action {
+    /// `signed_in` is whether anyone has a session on the seat, shown or not.
+    pub fn action_for(
+        &self,
+        button: Button,
+        docked: bool,
+        inhibited: bool,
+        signed_in: bool,
+    ) -> Action {
         if inhibited {
             return Action::Ignore;
         }
         match button {
-            Button::PowerKey => self.power_key,
+            Button::PowerKey if signed_in => self.power_key,
+            Button::PowerKey => self.power_key_login,
             Button::LidClosed if docked => self.lid_switch_docked,
             Button::LidClosed => self.lid_switch,
         }
@@ -162,22 +177,40 @@ mod tests {
     fn the_lid_suspends_unless_docked_or_held() {
         let config = Config::default();
         assert_eq!(
-            config.action_for(Button::LidClosed, false, false),
+            config.action_for(Button::LidClosed, false, false, true),
             Action::Suspend
         );
         assert_eq!(
-            config.action_for(Button::LidClosed, true, false),
+            config.action_for(Button::LidClosed, true, false, true),
             Action::Ignore
         );
         assert_eq!(
-            config.action_for(Button::LidClosed, false, true),
+            config.action_for(Button::LidClosed, false, true, true),
             Action::Ignore
         );
         assert_eq!(
-            config.action_for(Button::PowerKey, false, false),
+            config.action_for(Button::PowerKey, false, false, true),
             Action::Ignore
         );
         assert_eq!(Button::PowerKey.inhibitor(), "handle-power-key");
+    }
+
+    #[test]
+    fn the_power_key_turns_off_a_machine_nobody_is_signed_in_to() {
+        let config = Config::default();
+        assert_eq!(
+            config.action_for(Button::PowerKey, false, false, false),
+            Action::PowerOff
+        );
+        assert_eq!(
+            config.action_for(Button::PowerKey, false, true, false),
+            Action::Ignore
+        );
+        let config = Config::read(&["HandlePowerKeyAtLogin=ignore"]).unwrap();
+        assert_eq!(
+            config.action_for(Button::PowerKey, false, false, false),
+            Action::Ignore
+        );
     }
 
     #[test]

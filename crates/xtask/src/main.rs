@@ -2681,6 +2681,23 @@ fn setup_test(args: &[String]) -> Result<(), String> {
     guest.type_line(DEV_USER)?;
     let up = guest.wait_for("reached target default", boot_timeout);
     check("the person's passphrase opens it", up, &guest.output());
+
+    // Nobody is signed in: the power button is hidelogin's, and there is no
+    // one to ask. How a virtual machine is told to shut down.
+    let _ = guest.wait_for("hidelogin: watching", minute);
+    thread::sleep(Duration::from_secs(10));
+    let mut monitor = UnixStream::connect(&socket).map_err(|e| e.to_string())?;
+    let _ = monitor.write_all(b"system_powerdown\n");
+    let started = Instant::now();
+    while !guest.exited() && started.elapsed() < minute {
+        thread::sleep(Duration::from_millis(200));
+    }
+    check(
+        "at the login screen, the power button shuts the machine down",
+        guest.exited(),
+        &guest.output(),
+    );
+    drop(monitor);
     drop(guest);
     let _ = fs::remove_file(&socket);
 

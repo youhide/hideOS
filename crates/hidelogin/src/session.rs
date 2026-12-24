@@ -230,6 +230,15 @@ impl Sessions {
         self.sessions.values()
     }
 
+    /// Whether a person has a session at the machine, on the screen or behind
+    /// another one. The login screen's own session is nobody's, and one from
+    /// elsewhere has no say in what the machine's buttons do.
+    pub fn signed_in(&self) -> bool {
+        self.sessions
+            .values()
+            .any(|s| s.class == Class::User && s.seat.is_some() && !s.remote)
+    }
+
     pub fn set_current_vt(&mut self, vt: Option<u32>) {
         self.current_vt = vt;
     }
@@ -414,6 +423,24 @@ mod tests {
             session_of("1:name=elogind:/hidelogin.slice/session-3\n"),
             None
         );
+    }
+
+    #[test]
+    fn the_login_screen_and_someone_elsewhere_are_nobody_signed_in() {
+        let mut sessions = Sessions::new();
+        assert!(!sessions.signed_in());
+        sessions.open(request(0, Class::Greeter, 1));
+        assert!(!sessions.signed_in());
+        let mut elsewhere = request(1001, Class::User, 0);
+        (elsewhere.seat, elsewhere.vt, elsewhere.remote) = (None, None, true);
+        sessions.open(elsewhere);
+        assert!(!sessions.signed_in());
+        // Still signed in with another VT on the screen.
+        let person = sessions.open(request(1000, Class::User, 1));
+        sessions.set_current_vt(Some(2));
+        assert!(sessions.signed_in());
+        sessions.close(&person.id);
+        assert!(!sessions.signed_in());
     }
 
     #[test]

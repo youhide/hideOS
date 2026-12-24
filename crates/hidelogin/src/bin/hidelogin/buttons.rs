@@ -1,5 +1,5 @@
-//! The machine's own buttons: the lid, and the power key when the
-//! configuration gives it to hidelogin rather than to COSMIC. Read from
+//! The machine's own buttons: the lid, and the power key while nobody is
+//! signed in, or when the configuration takes it from COSMIC. Read from
 //! their input devices, one thread each blocked on its reads.
 //!
 //! Devices are found once, at start: the lid and the power button are
@@ -72,7 +72,10 @@ fn watch(file: File, power_key: bool, lid: bool, events: mpsc::UnboundedSender<E
 
 pub async fn serve(shared: Shared) -> Result<()> {
     let (sender, mut events) = mpsc::unbounded_channel();
-    let want_power_key = lock(&shared).config.power_key != Action::Ignore;
+    let want_power_key = {
+        let config = &lock(&shared).config;
+        config.power_key != Action::Ignore || config.power_key_login != Action::Ignore
+    };
     let mut watched = 0;
     for entry in std::fs::read_dir("/dev/input")?.flatten() {
         if !entry.file_name().to_string_lossy().starts_with("event") {
@@ -103,7 +106,10 @@ pub async fn serve(shared: Shared) -> Result<()> {
                 continue;
             }
             let inhibited = daemon.inhibited(button.inhibitor(), "block");
-            daemon.config.action_for(button, docked(), inhibited)
+            let signed_in = daemon.sessions.signed_in();
+            daemon
+                .config
+                .action_for(button, docked(), inhibited, signed_in)
         };
         println!("hidelogin: {button:?}: {action:?}");
         let shared = shared.clone();

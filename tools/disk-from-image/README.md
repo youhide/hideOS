@@ -14,7 +14,7 @@ is built here and not signed, and the UKI's command line is changed.
 From the root of the repository, with Docker or hideCore, on x86_64:
 
 ```sh
-docker build --platform linux/amd64 --tag hideos-disk tools/disk-from-image
+docker build --platform linux/amd64 --tag hideos-disk --file tools/disk-from-image/Containerfile tools/disk-from-image
 
 docker run --rm --platform linux/amd64 \
     --volume "$PWD":/src --volume hideos-disk:/work --volume "$PWD/..":/out \

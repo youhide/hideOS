@@ -577,8 +577,9 @@ hidelogin is the part hideOS uses, in hideOS's terms:
 - shutdown goes to oxinit, as `hide poweroff` already does;
 - sleep is the kernel's, and a hibernated system resumes from the swap
   file `hide swap` recorded at boot;
-- the power key is COSMIC's, which asks first; the lid suspends unless a
-  second display is connected or COSMIC holds it.
+- the power key is COSMIC's, which asks first, and turns the machine off while
+  nobody is signed in; the lid suspends unless a second display is connected
+  or COSMIC holds it.
 
 What it has to provide. This is a survey of the image, every consumer and
 call site; anything not listed is not called:
