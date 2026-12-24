@@ -89,36 +89,19 @@ pub fn update(args: &[String]) -> Result<()> {
         image.clone()
     };
     say(&format!("pulling {image}"));
-    let pulled = pull(&local, &edition);
+    let pulled = pull(&local, &edition, &booted);
     crate::registry::clean();
     let pulled = pulled?;
-    ensure!(
-        pulled.digest != booted,
-        "this image is the system that is running, sha256:{booted}"
-    );
-    let version = Uki::parse(&pulled.uki_name)
-        .context("the image's UKI is not named as a hideOS deployment")?;
-    ensure!(
-        version.edition == edition,
-        "the image is hideOS {}, and this machine runs {edition}; rebasing is not done this way",
-        version.edition
-    );
-    ensure!(
-        pulled.digest.starts_with(&version.digest),
-        "the image's UKI is named for sha256:{}…, but boots sha256:{}",
-        version.digest,
-        pulled.digest
-    );
     say(&format!("  image sha256:{}", pulled.digest));
     // The extensions this machine has, built for the new system, before
     // anything commits: from the repository the image came from.
     let source = crate::registry::is_registry(&image).then(|| crate::registry::repository(&image));
     crate::ext::follow(&pulled.digest, source.as_deref())?;
     let uki = &pulled.uki;
+    let new = &pulled.new;
     crash("pull")?;
 
     let esp = Esp::mount()?;
-    let new = Uki::new_deployment(&version.edition, version.version, &pulled.digest);
     let linux = esp.path().join("EFI/Linux");
     let staged = linux.join(format!("{}.tmp", new.base_name()));
     say(&format!("staging {}", new.file_name()));
@@ -332,7 +315,44 @@ struct Pulled {
     digest: String,
     /// The UKI, waiting in /run until the ESP takes it.
     uki: PathBuf,
-    uki_name: String,
+    /// The deployment it becomes.
+    new: Uki,
+}
+
+/// The deployment an image becomes on this machine, or why it does not.
+fn accept(uki_name: &str, digest: &str, edition: &str, booted: &str) -> Result<Uki> {
+    ensure!(
+        digest != booted,
+        "this image is the system that is running, sha256:{booted}"
+    );
+    let named =
+        Uki::parse(uki_name).context("the image's UKI is not named as a hideOS deployment")?;
+    ensure!(
+        named.edition == edition,
+        "the image is hideOS {}, and this machine runs {edition}; rebasing is not done this way",
+        named.edition
+    );
+    ensure!(
+        digest.starts_with(&named.digest),
+        "the image's UKI is named for sha256:{}…, but boots sha256:{digest}",
+        named.digest
+    );
+    let new = Uki::new_deployment(&named.edition, named.version, digest);
+    // The boot manager starts the highest version, so an older image would
+    // be staged and never start: what a move from edge to beta or stable
+    // meets until that channel has caught up.
+    let esp = Esp::mount()?;
+    let ukis = list(&esp.path().join("EFI/Linux"))?;
+    esp.unmount()?;
+    if let Some(first) = deployment::stands_before(&ukis, &new) {
+        bail!(
+            "the image is version {}, and this machine has version {}, which would go on \
+             starting; nothing was changed. The next image newer than that will be taken",
+            new.version,
+            first.version
+        );
+    }
+    Ok(new)
 }
 
 /// Pulls an OCI image into the store, and checks it against its own UKI.
@@ -343,7 +363,7 @@ struct Pulled {
 /// regenerated image has to have that digest, or nothing is staged. The
 /// client never trusts an image it did not compute: the build signed the
 /// UKI, and the UKI is what the firmware checks.
-fn pull(image: &str, edition: &str) -> Result<Pulled> {
+fn pull(image: &str, edition: &str, booted: &str) -> Result<Pulled> {
     use composefs::fsverity::{FsVerityHashValue, Sha256HashValue};
     use composefs::repository::Repository;
     use composefs_oci::{BootImageMatch, NullReporter, OciTransformOptions};
@@ -425,16 +445,14 @@ fn pull(image: &str, edition: &str) -> Result<Pulled> {
         "the new image measures sha256:{measured}, but its kernel expects sha256:{digest}"
     );
 
+    // Before /etc is touched: an image that is not taken adds nothing to it.
+    let new = accept(&uki_name, &digest, edition, booted)?;
     if let Ok(etc) = tree.root.get_directory(std::ffi::OsStr::new("etc")) {
         merge_etc(&repo, &tree, etc, Path::new("/etc"), Path::new(""))?;
     }
     repo.sync().context("syncing the store")?;
     sync();
-    Ok(Pulled {
-        digest,
-        uki,
-        uki_name,
-    })
+    Ok(Pulled { digest, uki, new })
 }
 
 type Repo = composefs::repository::Repository<composefs::fsverity::Sha256HashValue>;

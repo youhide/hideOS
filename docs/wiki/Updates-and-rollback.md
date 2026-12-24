@@ -69,7 +69,10 @@ Five steps, which are also the names `--crash-after` takes in tests:
 
 It refuses an image that is the running system, and an image of another
 edition: switching edition is meant to be `hide rebase`, which is not
-written yet. The client never trusts an image it did not compute itself:
+written yet. It also refuses an image older than one this machine has and
+would go on starting, since the boot manager takes the highest version: a
+machine moved from `edge` to `beta` or `stable` stays on what it has until
+that channel has a newer image. The client never trusts an image it did not compute itself:
 the build signed the UKI, the firmware checks the UKI, and the UKI names
 the digest.
 

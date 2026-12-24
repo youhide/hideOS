@@ -4865,7 +4865,8 @@ fn update_test(args: &[String]) -> Result<(), String> {
             &format!("{out}\n{gone}"),
         );
         reboot(guest)?;
-        let mut guest = boot_until_up(arch, &dir, &disk, None, &mut log)?;
+        let n_image = dir.join("image.oci.tar");
+        let mut guest = boot_until_up(arch, &dir, &disk, Some(&n_image), &mut log)?;
         check(
             "N+1 boots after the update",
             running_digest(&mut guest)? == n1,
@@ -4878,6 +4879,21 @@ fn update_test(args: &[String]) -> Result<(), String> {
                 .lines()
                 .any(|l| l.contains(&n1) && l.contains("good")),
             &status,
+        );
+        // As after a move to a channel that is behind.
+        let out = guest.run(
+            "hide update --image oci-archive:/dev/vdb; print exit=$?; hide status",
+            Duration::from_secs(300),
+        )?;
+        check(
+            "N is refused while N+1 would go on starting",
+            out.contains("nothing was changed")
+                && !out.contains("committed")
+                && !out.contains("exit=0")
+                && out
+                    .lines()
+                    .any(|l| l.contains(&n1) && l.contains("running, boots next")),
+            &out,
         );
         let out = guest.run("hide rollback", minute)?;
         check("hide rollback", out.contains("goes back"), &out);

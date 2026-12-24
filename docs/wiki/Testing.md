@@ -119,8 +119,8 @@ N+1 is handed to the guest as an oci-archive on a second disk. Then, each
 on a freshly installed disk:
 
 - a good update: staged through hideupd (which refuses anyone but root),
-  collecting an orphaned object, N+1 boots and is marked good, `hide
-  rollback` goes back to N;
+  collecting an orphaned object, N+1 boots and is marked good, N, now the
+  older one, is refused, `hide rollback` goes back to N;
 - an N+1 whose image cannot be mounted, one that hangs, one whose kernel
   panics: each tried three times, then N boots by itself and N+1 is marked
   bad;

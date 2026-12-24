@@ -135,6 +135,22 @@ pub fn boot_order(ukis: &mut [Uki]) {
     });
 }
 
+/// The deployment that would still boot first with `new` beside `ukis`:
+/// one with a higher version that is not out of attempts. `new` would then
+/// wait on the ESP for a turn that never comes.
+pub fn stands_before<'a>(ukis: &'a [Uki], new: &Uki) -> Option<&'a Uki> {
+    let mut order: Vec<Uki> = ukis
+        .iter()
+        .filter(|u| u.digest != new.digest)
+        .cloned()
+        .collect();
+    order.push(new.clone());
+    boot_order(&mut order);
+    let first = order.first()?;
+    ukis.iter()
+        .find(|u| u.digest == first.digest && first.digest != new.digest)
+}
+
 /// Which deployments an update keeps on the ESP: the one running, the
 /// newest good one other than it (the way back), and the new one. Everything
 /// else may go.
@@ -220,6 +236,30 @@ mod tests {
         boot_order(&mut ukis);
         let versions: Vec<u64> = ukis.iter().map(|u| u.version).collect();
         assert_eq!(versions, [13, 12, 14]);
+    }
+
+    #[test]
+    fn an_older_image_is_behind_a_newer_one_that_is_not_bad() {
+        let ukis =
+            |names: &[&str]| -> Vec<Uki> { names.iter().map(|n| Uki::parse(n).unwrap()).collect() };
+        let new = Uki::new_deployment("minimal", 12, "eeeeeeeeeeee");
+        let before = |names: &[&str]| stands_before(&ukis(names), &new).map(|u| u.version);
+        assert_eq!(before(&["hideos-minimal-11-aaaaaaaaaaaa.efi"]), None);
+        assert_eq!(before(&["hideos-minimal-13-bbbbbbbbbbbb.efi"]), Some(13));
+        assert_eq!(
+            before(&["hideos-minimal-13-bbbbbbbbbbbb+2-1.efi"]),
+            Some(13)
+        );
+        // Rolled back from: the older one may come.
+        assert_eq!(
+            before(&[
+                "hideos-minimal-13-bbbbbbbbbbbb+0-3.efi",
+                "hideos-minimal-11-aaaaaaaaaaaa.efi",
+            ]),
+            None
+        );
+        // The same image, there from before.
+        assert_eq!(before(&["hideos-minimal-12-eeeeeeeeeeee.efi"]), None);
     }
 
     #[test]
