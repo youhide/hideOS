@@ -105,7 +105,7 @@ H2's checks, on a disk of their own, under Secure Boot: it boots from the
 sealed disk; the firmware enforced Secure Boot; writing to `/usr` fails and
 `/etc` stays writable; an object in the store replaced by a modified copy
 makes reading its file fail with `EIO`; the image swapped for another
-sealed file is refused by hidestage; a UKI changed by one byte — changed
+sealed file is refused by hidestage; a UKI changed by a few bytes — changed
 from Minimal booted beside the disk — is refused by the firmware before
 anything in it runs. One install and four boots: three of the disk under
 Secure Boot, one of Minimal from RAM beside it.
