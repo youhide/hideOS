@@ -453,8 +453,16 @@ The image is for the system. Users do not install into it.
 - **The hideOS toolset ships in the image**: oxinit, the `hide` CLI, and the
   author's own tools as they are ported or written in Rust. In the
   Workstation those are hideTerm, the terminal, and hideGit, with the `git`
-  and the ssh client it runs. They are built without X11 and draw with
-  OpenGL ES, as Mesa here has no Vulkan drivers.
+  and the ssh client it runs, and hideCore. They are built without X11 and
+  draw with OpenGL ES, as Mesa here has no Vulkan drivers.
+- **hideCore is Docker for a person**, as Docker Desktop is on macOS, with
+  Linux machines beside the containers and no root. It is an application, not
+  part of how hideOS works: `hide shell` stays on Podman. It is installed as
+  it is packaged, a folder with a small system of its own, Alpine and Docker's
+  static programs, in which its containers run. That system is taken from
+  hideCore's release, checked against its SHA-256, and not built here;
+  hideCore's own programs are. Its daemon is a unit of the person's oxinit
+  and starts with the session.
 
 ### Passwords and tokens
 
@@ -534,6 +542,7 @@ allows it.
 | polkit                   | Authorization for COSMIC Settings                | —                         |
 | cryptsetup (lib), btrfs-progs, util-linux, kmod | Storage and modules       | Partly, via hidestage     |
 | Flatpak, Podman          | Applications and containers                      | —                         |
+| Alpine, Docker           | hideCore's own system for its containers; nothing else of hideOS uses them | — |
 
 ### hidelogin
 
@@ -653,8 +662,8 @@ roadmaps stay in step.
 
 - ~~**Per-user service management.**~~ Done (oxinit M18): `start-cosmic`
   runs `oxinit --user` beside cosmic-session, and PipeWire, WirePlumber,
-  pipewire-pulse and oo7 are its units in `/usr/lib/oxinit/user-units`, their output
-  in `~/.local/state/oxinit/log`. Still open there: one manager per session
+  pipewire-pulse, oo7 and hideCore are its units in
+  `/usr/lib/oxinit/user-units`, their output in `~/.local/state/oxinit/log`. Still open there: one manager per session
   rather than per person, and no way to hand a running manager a variable
   the session sets later, such as `WAYLAND_DISPLAY` — the portals are
   started by the session bus for that reason. `start-cosmic` still sends the

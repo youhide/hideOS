@@ -2045,6 +2045,29 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         println!("        screen: {}", png.display());
         println!("        {}", out.replace('\n', "\n        "));
 
+        // hideCore, up since the login as a unit of the person's oxinit, and
+        // a container of theirs with the network, which takes the bridge,
+        // the address translation and pasta.
+        let out = guest.run(
+            &format!(
+                "( USERNAME={DEV_USER}; export HOME=/home/{DEV_USER} USER={DEV_USER} \
+                 XDG_RUNTIME_DIR=/run/user/1000 \
+                 DOCKER_HOST=unix:///home/{DEV_USER}/.hidecore/run/docker.sock; cd; \
+                 docker=/usr/lib/hidecore/docker/bin/docker; \
+                 for i in {{1..120}}; do $docker version >/dev/null 2>&1 && break; sleep 1; done; \
+                 oxctl --user status hidecore; \
+                 $docker run --rm docker.io/library/alpine:latest \
+                 sh -c 'head -n 1 /etc/os-release; wget -qO /dev/null https://example.com && echo net-ok' 2>&1; \
+                 tail -n 20 .hidecore/logs/* )"
+            ),
+            Duration::from_secs(600),
+        )?;
+        check(
+            "hideCore came up with the session, and runs a container with the network",
+            out.contains("Alpine") && out.lines().any(|l| l.trim() == "net-ok"),
+            &out,
+        );
+
         // An administrator's password, as Settings asks it through polkit:
         // pkexec from no session asks for one, on the console, and polkit's
         // helper checks it through PAM.
