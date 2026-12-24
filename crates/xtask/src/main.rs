@@ -2235,13 +2235,17 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         // COSMIC's fifteen minutes: cosmic-idle turns the screen off and
         // runs its lock command, hidelogin tells the session, and
         // cosmic-greeter takes the screen. Its lock file says that it has.
+        // The fifteen minutes are written back rather than the file only
+        // removed: cosmic-idle keeps the last value it read, and a lock
+        // during the power button's question below cancels the question.
         let lock_file = "/run/user/1000/cosmic-greeter-*.lock(N)";
         let idle = format!("/home/{DEV_USER}/.config/cosmic/com.system76.CosmicIdle");
         let out = guest.run(
             &format!(
                 "( USERNAME={DEV_USER}; mkdir -p {idle}/v1; print 'Some(5000)' > {idle}/v1/screen_off_time ); \
                  for i in {{1..60}}; do l=({lock_file}); (( $#l )) && break; sleep 1; done; \
-                 rm {idle}/v1/screen_off_time; (( $#l )) && print is-locked; \
+                 print 'Some(900000)' > {idle}/v1/screen_off_time; sleep 1; rm {idle}/v1/screen_off_time; \
+                 (( $#l )) && print is-locked; \
                  grep -a greeter /home/{DEV_USER}/.local/state/cosmic-session.log | tail -n 8"
             ),
             Duration::from_secs(90),

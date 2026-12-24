@@ -14,5 +14,5 @@ loginctl unlock-session $XDG_SESSION_ID; say "unlock $?"; sleep 4; state "after 
 conf=~/.config/cosmic/com.system76.CosmicIdle/v1; mkdir -p $conf
 ls $conf; [ -e $conf/screen_off_time ] && cp $conf/screen_off_time ~/screen_off_time.before
 echo "Some(20000)" > $conf/screen_off_time; sleep 35; state "after 35 s without input"
-if [ -e ~/screen_off_time.before ]; then mv ~/screen_off_time.before $conf/screen_off_time; else rm $conf/screen_off_time; fi
+if [ -e ~/screen_off_time.before ]; then mv ~/screen_off_time.before $conf/screen_off_time; else echo "Some(900000)" > $conf/screen_off_time; sleep 1; rm $conf/screen_off_time; fi
 procs; tail -n 10 ~/.local/state/cosmic-session.log
