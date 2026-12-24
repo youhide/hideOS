@@ -108,7 +108,8 @@ exists, promoting is the maintainer’s call.</p>
 token, which need not be on the same machine. <code>publish --prepare</code> builds
 the image’s extensions where the store is and records which system they
 were built for; copied with the image, <code>target/images/E-ARCH/</code>, to where
-gh is, <code>publish</code> pushes them as they are rather than building again.</p>
+gh is, <code>publish</code> pushes them as they are rather than building again.
+Inside the builder there is no gh, so <code>GH_TOKEN</code> is taken when it is set.</p>
 <h2 id="hide-update"><code>hide update</code><a class="anchor" href="#hide-update" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">hide update --image oci-archive:/path/to/image.oci.tar
 </code></pre>
@@ -209,7 +210,7 @@ shows what <code>Deployments</code> reports, goes back to the previous system, a
 shows the disk’s protection and the system extensions.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Boot-chain.html"><span>Previous</span>Boot chain</a><a class="next" rel="next" href="Disk-and-encryption.html"><span>Next</span>Disk and encryption</a></nav>
-      <p class="edit">Built from commit <code>5785051</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Updates-and-rollback.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Updates-and-rollback.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

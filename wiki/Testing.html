@@ -121,7 +121,10 @@ hard links, so that four lanes do not assemble four Workstations at once
 on one disk. Logs go to <code>target/logs/round-&lt;test&gt;.log</code>, one line per test
 to <code>target/logs/round.log</code>, and every guest’s serial console as it comes
 to the lane’s <code>target/logs/console-&lt;pid&gt;.log</code> — where to look while a test
-waits for a line. The default is one lane per two CPUs, at most three.</p>
+waits for a line. The default is one lane per two CPUs, at most three.
+Inside the builder (<code>HIDEOS_CONTAINER=none</code>) each lane has a mount
+namespace with its copy at <code>/src</code>, so the container has to be privileged,
+as the build needs anyway.</p>
 <p>On an eight-CPU Linux PC with KVM, a guest boots in seconds where the
 Mac’s emulated Secure Boot takes minutes; <code>hw-test</code> took 2 minutes there
 and 15 on the Mac.</p>
@@ -148,7 +151,7 @@ UEFI instead.</p>
 sealed disk; the firmware enforced Secure Boot; writing to <code>/usr</code> fails and
 <code>/etc</code> stays writable; an object in the store replaced by a modified copy
 makes reading its file fail with <code>EIO</code>; the image swapped for another
-sealed file is refused by hidestage; a UKI changed by one byte — changed
+sealed file is refused by hidestage; a UKI changed by a few bytes — changed
 from Minimal booted beside the disk — is refused by the firmware before
 anything in it runs. One install and four boots: three of the disk under
 Secure Boot, one of Minimal from RAM beside it.
@@ -172,8 +175,8 @@ bad;</li>
 cut, <code>HIDEOS_UPDATE_TEST_STEPS=commit,prune</code> (or <code>tamper</code>) runs only those,
 and keeps the disk to look at. See <a href="Updates-and-rollback.html">Updates and rollback</a>.</p>
 <h3 id="net-test"><code>net-test</code><a class="anchor" href="#net-test" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Installs Minimal and checks that NetworkManager connects the wired port by
-itself, writes <code>/etc/resolv.conf</code> with the DHCP server’s DNS, that names
+<p>Installs Minimal and checks that udevd listens before the devices are
+announced again, that NetworkManager connects the wired port by itself, writes <code>/etc/resolv.conf</code> with the DHCP server’s DNS, that names
 resolve, that iwd answers on the bus, and that NetworkManager logs to
 oxlogd rather than the console. QEMU’s user network gives DHCP and DNS;
 resolving a name needs the host to be online. One install, one boot.</p>
@@ -244,8 +247,9 @@ on seat0, in a cgroup its user owns, and active as polkit sees it; the
 sound card — QEMU’s, heard by nobody — is the person’s, and their
 PipeWire plays to it; hideGit and hideCore open and stay up, and hideCore
 runs a container with the network; <code>hide shell</code> enters a container; polkit asks an administrator’s password and
-takes it; the power button asks rather than powering off, and the
-machine powers off by itself at the end of COSMIC’s countdown, within a
+takes it; on an empty desktop and without input the screen locks, a wrong
+password leaves it locked and the person’s own opens it, typed with no
+click; the power button asks rather than powering off, and the machine powers off by itself at the end of COSMIC’s countdown, within a
 minute, with the session up. A second boot logs in again and checks that
 COSMIC’s Suspend action suspends and the clock wakes the machine — last,
 because after QEMU’s S3 resume virtio-gpu’s commits stall and a session
@@ -284,7 +288,7 @@ menu. <code>--display</code> sets the screen QEMU announces through EDID.</li>
 </ul>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Building.html"><span>Previous</span>Building</a><a class="next" rel="next" href="Boot-chain.html"><span>Next</span>Boot chain</a></nav>
-      <p class="edit">Built from commit <code>5785051</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 
