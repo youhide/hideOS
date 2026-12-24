@@ -23,8 +23,10 @@ opens a shell, and the installer reinstalls keeping /home and enrolls
 hideOS's own Secure Boot keys. Updates come from ghcr.io/youhide/hideos by
 channel (edge, beta, stable); oxinit feeds a hardware watchdog until the
 deployment is marked good. The Workstation has Flatpak with Flathub, `hide
-shell` (rootless Podman containers sharing the home), Settings → Updates
-and an update applet, all in hideOS's Dracula theme, and sets itself up at
+shell` (rootless Podman containers sharing the home), hideTerm as its
+terminal, hideGit, hideCore (Docker and Linux machines without root; in the
+source since December 24, 2026, not yet in the published images), Settings →
+Updates and an update applet, all in hideOS's Dracula theme, and sets itself up at
 the first start as a Mac does: language, keyboard, Wi-Fi, time zone, the
 account, the disk's passphrase and a recovery key. It installs beside
 Windows, and NVIDIA's driver is a signed extension that each update brings
@@ -58,4 +60,5 @@ Facts that are easy to get wrong:
 
 - [oxinit](https://github.com/youhide/oxinit): the Rust init system hideOS runs as PID 1
 - [hideBoot](https://github.com/youhide/hideBoot): hideOS's boot manager, a Rust UEFI application with boot counting and a recovery entry
+- [hideTerm](https://youhide.github.io/hideTerm/), [hideGit](https://youhide.github.io/hideGit/) and [hideCore](https://youhide.github.io/hideCore/): the terminal, the Git client and the containers of hideOS Workstation, which also run on other systems
 - [Source code](https://github.com/youhide/hideOS)

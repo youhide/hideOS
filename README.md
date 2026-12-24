@@ -13,7 +13,10 @@ and boots it sealed — UEFI, hideBoot, a kernel image carrying the
 system's digest, a read-only root checked by fs-verity — under oxinit, in
 QEMU: Minimal to a shell, Workstation to the COSMIC desktop, with Flatpak
 and Flathub, and `hide shell` for development tools in rootless Podman
-containers. It installs from its own installer and sets itself up at the
+containers. The Workstation comes with [hideTerm](https://youhide.github.io/hideTerm/)
+as its terminal, [hideGit](https://youhide.github.io/hideGit/) and
+[hideCore](https://youhide.github.io/hideCore/), which is Docker and Linux
+machines without root. It installs from its own installer and sets itself up at the
 first start as a Mac does — language, keyboard, Wi-Fi, time zone, the
 account, the disk's passphrase and recovery key — enrolls its own Secure Boot
 keys, opens an encrypted disk with the TPM, updates whole from

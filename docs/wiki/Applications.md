@@ -2,12 +2,45 @@
 
 The image is the system's; people do not install into it. Graphical
 applications come from Flatpak, and command-line and development tools are
-meant to live in containers. See
+meant to live in containers. Three applications are in the image itself:
+hideTerm, hideGit and hideCore. See
 [ARCHITECTURE.md, "Applications and development"](../../ARCHITECTURE.md#applications-and-development).
 
 Everything on this page is in hideOS **Workstation** only. The recipes are
 in [recipes/system/apps](../../recipes/system/apps); ROADMAP H5 tracks what
 is done.
+
+## hideTerm, hideGit and hideCore
+
+From [recipes/system/hide](../../recipes/system/hide), each from its own
+project's release, compiled here without X11 and updated with the image. When
+one says that a newer version is out, it comes with a later hideOS.
+
+- **[hideTerm](https://youhide.github.io/hideTerm/)** is the terminal,
+  also for "Open in Terminal". `cosmic-term` is not in the image.
+- **[hideGit](https://youhide.github.io/hideGit/)**, with `git` and the ssh
+  client it runs. Its GitHub token goes into the keyring.
+- **[hideCore](https://youhide.github.io/hideCore/)** is Docker and Linux
+  machines for a person, without root. Its daemon is a unit of the person's
+  oxinit, starts with the session and is started again if it ends. The system
+  its containers run in comes with it, from its release. `hide shell` does not
+  use it.
+
+What hideOS does for hideCore:
+
+- **User IDs for its machines.** `hide setup` gives every person 65 blocks of
+  65,536 in `/etc/subuid` and `/etc/subgid` at boot, enough for 64 machines,
+  so `hidecore machine create` asks nothing. A range set by hand stays.
+- **Docker's passwords in the keyring.** `hidecore set-up` has Docker keep them
+  in oo7, which opens with the login. With the keyring locked a login to a
+  registry is refused: hideOS has no window yet that asks for its password,
+  and logging in again opens it.
+- **Many connections.** oxinit lets a program open 524,288 files. With the
+  kernel's 4,096 a published port died at about 700 connections at once.
+
+`cargo xtask desktop-test` opens the three and runs a container with the
+network. The rest is in
+[tools/trials/workstation](../../tools/trials/workstation/README.md).
 
 ## Flatpak
 
