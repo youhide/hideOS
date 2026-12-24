@@ -5,43 +5,37 @@
 #
 # Its programs are built here, the window without X11. The system its
 # containers run on is its own and not hideOS's: Alpine, with Docker's static
-# programs, and that is taken from hideCore's release as it is, with Docker's
-# command line and pasta. Only the agent in it is replaced, by the one of
-# this commit: the daemon and the agent have to be of one version.
-#
-# A commit, because no release has the support for oxinit yet, which v0.4.1
-# lacks. What is taken from v0.4.1's package is the same at this commit:
-# guest/versions, build-base.sh, build-pasta.sh and Docker's versions did not
-# change. licenses.json, which the app shows, is v0.4.1's too. Once a release
-# has the support, both come from that one, and the agent is not built here.
+# programs and hideCore's agent. That, Docker's command line, pasta and the
+# licences the app shows are taken from hideCore's release as they are. Both
+# sources are of one version, as the daemon and the agent have to be.
 [package]
 name = "hidecore"
-version = "0.5.0+0921165"
+version = "0.5.0"
 description = "hideCore, containers and Linux machines without root"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideCore"
 
 [[source]]
-url = "https://github.com/youhide/hideCore/archive/092116567d2bd5d67a75c0c814636363a18a8239.tar.gz"
-sha256 = "59a3908561121fb21ec3687f27b89c9f2cf9e274e3d1379ed3c5ad36a9d90f6d"
+url = "https://github.com/youhide/hideCore/archive/refs/tags/v0.5.0.tar.gz"
+sha256 = "ee8b369020d845f555c042d72f8e3369a2ebea89f46d5d7c3d3248a2c5f230d2"
 
 # Against the release's SHA256SUMS.
 [[source]]
-url = "https://github.com/youhide/hideCore/releases/download/v0.4.1/hidecore_0.4.1_amd64.deb"
-sha256 = "00b5d0f3db6d04f92e4aeca7342e6bf8559257a35d2a941aeb58e7f1b35b9b1c"
+url = "https://github.com/youhide/hideCore/releases/download/v0.5.0/hidecore_0.5.0_amd64.deb"
+sha256 = "1321a20f9bff5b35d33730ea5555b72d3d7d4b84af6abfeb46ec7c95148f9e51"
 dest = "package"
 extract = false
 arch = "x86_64"
 
 [[source]]
-url = "https://github.com/youhide/hideCore/releases/download/v0.4.1/hidecore_0.4.1_arm64.deb"
-sha256 = "33c5e69fa4f3b4708939b98dd78b681ed9786d50c1b29613d78896d7f2424a55"
+url = "https://github.com/youhide/hideCore/releases/download/v0.5.0/hidecore_0.5.0_arm64.deb"
+sha256 = "fa68a52d94a5e67c68020c3c9040b45e250dda261027f026c71b7c4119ba2a20"
 dest = "package"
 extract = false
 arch = "aarch64"
 
 [depends]
-build = ["toolchain", "stage1-rust", "stage1-rust-musl", "libxkbcommon", "wayland", "fontconfig", "freetype"]
+build = ["toolchain", "stage1-rust", "libxkbcommon", "wayland", "fontconfig", "freetype"]
 # As hideterm's; and newuidmap, for the IDs its containers and machines have.
 run = ["glibc", "gcc", "libxkbcommon", "wayland", "mesa", "fontconfig", "freetype", "fonts", "shadow"]
 
@@ -49,24 +43,14 @@ run = ["glibc", "gcc", "libxkbcommon", "wayland", "mesa", "fontconfig", "freetyp
 vendor = "cargo"
 script = """
 app=/usr/lib/hidecore
-musl=$ARCH-unknown-linux-musl
 cargo build --release --frozen -p hidecore-cli -p hidecore-daemon
 cargo build --release --frozen -p hidecore-ui --no-default-features --features wayland
-cargo build --release --frozen -p hidecore-guest --target "$musl"
 install -Dm755 -t $app/bin target/release/hidecore target/release/hidecored target/release/hidecore-ui
 
-# The release's Docker, pasta and base system, with this commit's agent.
+# The release's Docker, pasta and base system.
 ( cd package; ar x hidecore_*.deb; mkdir root; tar -xf data.tar.* -C root )
 from=package/root/usr/lib/hidecore
-agent=target/$musl/release/hidecore-guest
-cp -a "$from/docker" "$from/licenses.json" $app/
-install -Dm755 -t $app/guest "$agent" "$from"/guest/pasta*
-# In the archive, without unpacking the rest: it stays as it was published.
-gzip -dc "$from/guest/base.tar.gz" > base.tar
-tar --delete -f base.tar ./sbin/hidecore-guest
-install -Dm755 "$agent" agent/sbin/hidecore-guest
-tar -rf base.tar -C agent --mtime=@0 --owner=0 --group=0 --numeric-owner ./sbin/hidecore-guest
-gzip -9n < base.tar > $app/guest/base.tar.gz
+cp -a "$from/docker" "$from/guest" "$from/licenses.json" $app/
 chown -R 0:0 $app
 
 mkdir -p /usr/bin
@@ -78,8 +62,6 @@ install -Dm644 -t /usr/share/applications $here/$id.desktop
 install -Dm644 assets/icons/hidecore.png /usr/share/icons/hicolor/256x256/apps/$id.png
 install -Dm644 assets/icons/hidecore.svg /usr/share/icons/hicolor/scalable/apps/$id.svg
 install -Dm644 -t /usr/share/licenses/hidecore LICENSE-MIT LICENSE-APACHE
-# Linked against X11 after all, it would not start; and an agent that needs a
-# C library finds none in there.
+# Linked against X11 after all, it would not start.
 if readelf -d $app/bin/hidecore-ui | grep -E "xcb|x11"; then exit 1; fi
-if readelf -d $app/guest/hidecore-guest | grep NEEDED; then exit 1; fi
 """
