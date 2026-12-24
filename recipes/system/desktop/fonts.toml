@@ -1,11 +1,13 @@
-# libcosmic names Open Sans and Noto Sans Mono as its defaults, hideTerm
-# DejaVu Sans Mono. Open Sans from
-# Google Fonts' repository at a fixed commit: its own repository
-# publishes no releases.
+# libcosmic names Open Sans and Noto Sans Mono as its defaults, hideTerm,
+# hideGit and hideCore DejaVu Sans Mono. Those three are drawn with GPUI,
+# which takes its interface face from a list of its own and ends the program
+# when none is there: Noto Sans is in it, and is Open Sans' design, so they
+# look like the desktop around them. Open Sans and Noto Sans from Google
+# Fonts' repository at a fixed commit: Open Sans' own publishes no releases.
 [package]
 name = "fonts"
 version = "1"
-description = "Open Sans, Noto Sans Mono and DejaVu Sans Mono: the interface, monospace and terminal faces"
+description = "Open Sans, Noto Sans, Noto Sans Mono and DejaVu Sans Mono: the interface, monospace and terminal faces"
 license = "OFL-1.1 AND Bitstream-Vera"
 
 [[source]]
@@ -27,6 +29,24 @@ dest = "opensans"
 extract = false
 
 [[source]]
+url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+sha256 = "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+dest = "notosans"
+extract = false
+
+[[source]]
+url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosans/NotoSans-Italic%5Bwdth%2Cwght%5D.ttf"
+sha256 = "58e6e0ebd1931b29a365aa2d3e2ee9a9e831a3af7cf3ad1462d4e72154f0b291"
+dest = "notosans"
+extract = false
+
+[[source]]
+url = "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosans/OFL.txt"
+sha256 = "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
+dest = "notosans"
+extract = false
+
+[[source]]
 url = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSansMono-v2.014/NotoSansMono-v2.014.zip"
 sha256 = "090cf6c5e03f337a755630ca888b1fef463e64ae7b33ee134e9309c05f978732"
 dest = "noto"
@@ -45,6 +65,8 @@ build = ["toolchain", "python"]
 script = """
 install -Dm644 -t /usr/share/fonts/open-sans opensans/*.ttf
 install -Dm644 opensans/OFL.txt /usr/share/licenses/open-sans/OFL.txt
+install -Dm644 -t /usr/share/fonts/noto-sans notosans/*.ttf
+install -Dm644 notosans/OFL.txt /usr/share/licenses/noto-sans/OFL.txt
 install -Dm644 -t /usr/share/fonts/dejavu-sans-mono dejavu/ttf/DejaVuSansMono*.ttf
 install -Dm644 -t /usr/share/licenses/dejavu-sans-mono dejavu/LICENSE
 python3 - <<'END'
