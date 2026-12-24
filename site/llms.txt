@@ -25,7 +25,7 @@ channel (edge, beta, stable); oxinit feeds a hardware watchdog until the
 deployment is marked good. The Workstation has Flatpak with Flathub, `hide
 shell` (rootless Podman containers sharing the home), hideTerm as its
 terminal, hideGit, hideCore (Docker and Linux machines without root; in the
-source since December 24, 2026, not yet in the published images), Settings →
+published images on the edge channel since December 24, 2026), Settings →
 Updates and an update applet, all in hideOS's Dracula theme, and sets itself up at
 the first start as a Mac does: language, keyboard, Wi-Fi, time zone, the
 account, the disk's passphrase and a recovery key. It installs beside
