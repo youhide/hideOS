@@ -5,11 +5,14 @@ name = "ntpd-rs"
 version = "1.9.0"
 description = "NTP client and server"
 license = "Apache-2.0 OR MIT"
-homepage = "https://github.com/pendulum-project/ntpd-rs"
+homepage = "https://github.com/trifectatechfoundation/statime"
 
+# The repository was pendulum-project/ntpd-rs until it was renamed. GitHub
+# names the folder in the archive after the repository, so the same commit
+# has another checksum since.
 [[source]]
-url = "https://github.com/pendulum-project/ntpd-rs/archive/refs/tags/v1.9.0.tar.gz"
-sha256 = "b25d560c4ae5a704d9509984b040123675052d27fe7a3e7cbc5bedc9e392c932"
+url = "https://github.com/trifectatechfoundation/statime/archive/refs/tags/v1.9.0.tar.gz"
+sha256 = "93e81ee89ede4367aff13d9cf99d640b9dfe2c7be65c3a6f2ae2a57052804a52"
 
 [depends]
 build = ["toolchain", "stage1-rust"]
