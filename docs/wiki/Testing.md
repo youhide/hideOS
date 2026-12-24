@@ -218,7 +218,8 @@ image. Then it logs in at the greeter and checks the desktop: an
 application started in the session stays up; the session is hidelogin's,
 on seat0, in a cgroup its user owns, and active as polkit sees it; the
 sound card — QEMU's, heard by nobody — is the person's, and their
-PipeWire plays to it; `hide shell` enters a container; polkit asks an administrator's password and
+PipeWire plays to it; hideGit and hideCore open and stay up, and hideCore
+runs a container with the network; `hide shell` enters a container; polkit asks an administrator's password and
 takes it; the power button asks rather than powering off, and the
 machine powers off by itself at the end of COSMIC's countdown, within a
 minute, with the session up. A second boot logs in again and checks that
@@ -226,6 +227,12 @@ COSMIC's Suspend action suspends and the clock wakes the machine — last,
 because after QEMU's S3 resume virtio-gpu's commits stall and a session
 can no longer end cleanly. The first Workstation build is most of a day; see
 [[Building]].
+
+With `--keep` its disk stays for `cargo xtask desktop-shell`, which logs in
+once and then runs whatever files it is given: as root at the console, or,
+named `*.person`, as a script of the person's in their session. The trials
+in [tools/trials/workstation](../../tools/trials/workstation/README.md) are
+made for it: Docker logins kept in the keyring, a Linux machine, a restart.
 
 ### `setup-test`
 

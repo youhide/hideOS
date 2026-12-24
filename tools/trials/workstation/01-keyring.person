@@ -1,0 +1,16 @@
+# hideCore's set-up, then Docker's passwords in the open keyring.
+say() { echo "== $*"; }
+c=~/.docker/config.json R=127.0.0.1:5055 O=127.0.0.1:5056 I=public.ecr.aws/docker/library
+timeout 60 hidecore set-up; say "set-up $?"
+export PATH=$HOME/.hidecore/bin:/usr/lib/hidecore/docker/bin:$PATH
+ls -l ~/.hidecore/bin; hidecore status
+mkdir -p ~/trial; docker run --rm $I/httpd:2-alpine htpasswd -Bbn made-up tok-987 > ~/trial/ht 2>/dev/null; say "htpasswd lines: $(grep -c made-up ~/trial/ht)"
+docker run -d --restart always --name closed -p $R:5000 -v ~/trial:/auth:ro -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=trial -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/ht $I/registry:2 >/dev/null; say "closed registry $?"
+docker run -d --restart always --name open -p $O:5000 $I/registry:2 >/dev/null; say "open registry $?"
+sleep 5
+docker pull -q $I/alpine:3; docker tag $I/alpine:3 $R/mine:1; docker tag $I/alpine:3 $O/open:1; docker push -q $O/open:1; say "push to the open one $?"
+docker push -q $R/mine:1; say "push before the login $? (must not be 0)"
+echo tok-987 | docker login -u made-up --password-stdin $R; say "login $?"
+cat $c; echo; say "password in the file: $(grep -c -e tok-987 -e "$(printf made-up:tok-987 | base64)" $c) (must be 0)"
+docker push -q $R/mine:1; say "push $?"
+docker rmi $R/mine:1 >/dev/null; docker pull -q $R/mine:1; say "pull $?"

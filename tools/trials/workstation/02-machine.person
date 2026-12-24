@@ -1,0 +1,10 @@
+# A Linux machine, and the daemon after a kill.
+say() { echo "== $*"; }
+export PATH=$HOME/.hidecore/bin:/usr/lib/hidecore/docker/bin:$PATH
+timeout 600 hidecore machine create --distro alpine one </dev/null; say "machine create $?"
+hidecore machine list
+timeout 60 hidecore shell one sh -c 'cat /etc/os-release | head -2; id -un; ls -d "$HOME"'; say "shell $?"
+p=$(oxctl --user status hidecore | sed -n 's/^ *pid  *\([0-9]*\).*/\1/p' | head -1); docker ps --format '{{.Names}} {{.Status}}'
+kill -9 "$p"; say "killed $p"; sleep 10
+n=0; until docker version >/dev/null 2>&1; do n=$((n+1)); [ $n -gt 60 ] && break; sleep 1; done; say "engine back after 10 + $n s"
+oxctl --user status hidecore; sleep 5; docker ps --format '{{.Names}} {{.Status}}'; hidecore machine list

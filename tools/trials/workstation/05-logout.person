@@ -1,0 +1,6 @@
+# After one more restart: the store is open again.
+say() { echo "== $*"; }
+R=127.0.0.1:5055; export PATH=$HOME/.hidecore/bin:/usr/lib/hidecore/docker/bin:$PATH
+n=0; until docker version >/dev/null 2>&1; do n=$((n+1)); [ $n -gt 60 ] && break; sleep 1; done; sleep 5
+docker rmi $R/mine:1 >/dev/null 2>&1; docker pull -q $R/mine:1; say "pull $?"
+docker logout $R; say "logout $?"; docker rmi $R/mine:1 >/dev/null; docker pull -q $R/mine:1; say "pull after the logout $? (must not be 0)"

@@ -1,0 +1,3 @@
+say() { echo "== $*"; }
+R=127.0.0.1:5055; export PATH=$HOME/.hidecore/bin:/usr/lib/hidecore/docker/bin:$PATH
+sleep 80; cat ~/trial/locked-login

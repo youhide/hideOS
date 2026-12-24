@@ -153,9 +153,12 @@ fn usage() -> &'static str {
     hw-test [--arch ARCH]         install Minimal and check what real hardware
                                   needs: udev loads drivers as modules, the
                                   firmware is there, microcode leads the initrd
-    desktop-test [--arch ARCH]    install the Workstation and check what it adds:
+    desktop-test [--arch ARCH] [--keep]
+                                  install the Workstation and check what it adds:
                                   hideupd on the bus, polkit's actions, Flathub
-                                  reached and verified, a sandbox as a user
+                                  reached and verified, a sandbox as a user;
+                                  --keep leaves its disk for desktop-shell also
+                                  when nothing failed
     setup-test [--arch ARCH]      install the Workstation encrypted and with no
                                   account, as the installer does: first-boot
                                   setup comes up, takes each choice as the
@@ -167,7 +170,10 @@ fn usage() -> &'static str {
                                   directory's desktop-shell/in as a command on
                                   the serial console, its output to .../out;
                                   `screenshot` saves the screen, `monitor CMD`
-                                  sends CMD to QEMU's monitor, `quit` ends
+                                  sends CMD to QEMU's monitor, `quit` ends,
+                                  `poweroff` lets the machine go down first;
+                                  a file named NAME.person is a script for sh,
+                                  run as the person logged in
     screenshot [--arch ARCH] [--edition E] [--login] [--then STEPS]
                                   boot it and save a PNG of the screen;
                                   --login logs in at the greeter first;
@@ -1781,6 +1787,10 @@ fn log_in(guest: &mut Guest, socket: &Path) -> Result<(), String> {
 /// A session on the Workstation desktop-test left, for looking at what a
 /// test cannot say: one boot, logged in, and commands taken from files as
 /// they appear, so that each question costs seconds rather than an install.
+///
+/// A file is one line for the machine's root. One named `*.person` is a
+/// script of any length for `sh`, run as the person logged in and with their
+/// session's environment; what it prints and its exit status come back.
 fn desktop_shell(args: &[String]) -> Result<(), String> {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
@@ -1846,6 +1856,20 @@ fn desktop_shell(args: &[String]) -> Result<(), String> {
         let _ = fs::remove_file(next);
         match text.trim() {
             "quit" => break,
+            // The way a person's machine goes down, for a next boot that
+            // finds its disk as they would.
+            "poweroff" => {
+                guest.type_line("poweroff")?;
+                let started = Instant::now();
+                while !guest.exited() {
+                    if started.elapsed() > Duration::from_secs(120) {
+                        return Err("still up two minutes after `poweroff`".to_owned());
+                    }
+                    thread::sleep(Duration::from_millis(200));
+                }
+                println!("desktop-shell: powered off");
+                break;
+            }
             "screenshot" => {
                 let shot = monitor_path("desktop-shell.png");
                 send(&format!("screendump {} -f png", shot.display()))?;
@@ -1860,6 +1884,11 @@ fn desktop_shell(args: &[String]) -> Result<(), String> {
                 send(command.trim_start_matches("monitor "))?;
                 println!("desktop-shell: {name} sent");
             }
+            script if name.ends_with(".person") => {
+                let out = run_as_person(&mut guest, script)?;
+                fs::write(outbox.join(format!("{name}.txt")), &out).map_err(|e| e.to_string())?;
+                println!("desktop-shell: {name} done");
+            }
             command => {
                 let out = guest.run(command, Duration::from_secs(600))?;
                 fs::write(outbox.join(format!("{name}.txt")), &out).map_err(|e| e.to_string())?;
@@ -1868,6 +1897,33 @@ fn desktop_shell(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Runs `script` with `sh` in the guest, as the person whose session is up:
+/// with the environment of its panel, from their home.
+fn run_as_person(guest: &mut Guest, script: &str) -> Result<String, String> {
+    let minute = Duration::from_secs(60);
+    // Over a serial console, so in lines it can take, and in an alphabet
+    // the shell on it does not read anything into.
+    let encoded = base64_encode(format!("{script}\n").as_bytes());
+    guest.run("rm -f /tmp/person.b64 /tmp/person.sh", minute)?;
+    for chunk in encoded.as_bytes().chunks(1000) {
+        let chunk = String::from_utf8_lossy(chunk);
+        guest.run(
+            &format!("print -rn -- '{chunk}' >> /tmp/person.b64"),
+            minute,
+        )?;
+    }
+    guest.run(
+        &format!(
+            "base64 -d /tmp/person.b64 > /tmp/person.sh; chmod 644 /tmp/person.sh; \
+             setopt nonomatch; \
+             for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
+             envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
+             ( USERNAME={DEV_USER}; cd; env -i $envs sh /tmp/person.sh; print \"exit $?\" )"
+        ),
+        Duration::from_secs(900),
+    )
 }
 
 fn desktop_test(args: &[String]) -> Result<(), String> {
@@ -2275,8 +2331,9 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     );
     drop(guest);
     let _ = fs::remove_file(&socket);
-    // Kept when something failed, for `cargo xtask desktop-shell`.
-    if failures.is_empty() {
+    // Kept when something failed, or when asked to, for
+    // `cargo xtask desktop-shell`.
+    if failures.is_empty() && !args.iter().any(|a| a == "--keep") {
         let _ = fs::remove_file(&disk);
     }
 
