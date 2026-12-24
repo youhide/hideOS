@@ -2010,6 +2010,43 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             &out,
         );
 
+        // The project's other two, which bring their own drawing with them
+        // as hideTerm does: each opened, kept up, its window saved, and
+        // closed again for what comes after.
+        for (name, program) in [
+            ("hidegit", "hidegit"),
+            ("hidecore-ui", "/usr/lib/hidecore/bin/hidecore-ui"),
+        ] {
+            let out = guest.run(
+                &format!(
+                    "setopt nonomatch; \
+                     for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
+                     envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
+                     ( USERNAME={DEV_USER}; cd; {{ env -i $envs RUST_BACKTRACE=1 {program}; \
+                     print \"app exited $?\"; }} > /tmp/{name}.log 2>&1 & ); \
+                     sleep 25; grep -q 'app exited' /tmp/{name}.log || print app-alive; \
+                     grep -v -e wgpu -e naga -e calloop -e sctk /tmp/{name}.log | tail -n 60"
+                ),
+                minute,
+            )?;
+            let shot = monitor_path("desktop-app.png");
+            send(&format!("screendump {} -f png", shot.display()))?;
+            thread::sleep(Duration::from_secs(3));
+            let png = dir.join(format!("desktop-test-{name}.png"));
+            let _ = fs::rename(&shot, &png).or_else(|_| fs::copy(&shot, &png).map(|_| ()));
+            check(
+                &format!("{name} opens in the session and stays up"),
+                out.contains("app-alive"),
+                &out,
+            );
+            guest.run(
+                &format!(
+                    "for p in /proc/[0-9]*; do [[ $(<$p/comm) == {name} ]] && kill ${{p#/proc/}}; done 2>/dev/null; sleep 2"
+                ),
+                minute,
+            )?;
+        }
+
         // The session is hidelogin's: on seat0, its processes in a cgroup
         // of its own that its user owns, and active as polkit sees it —
         // through hidelogin's sd-login — so the person may suspend.
