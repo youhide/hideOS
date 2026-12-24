@@ -2217,13 +2217,13 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         // helper checks it through PAM.
         let before = guest.output().len();
         guest.type_line(&format!(
-            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$?'"
+            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$? ${{a}}end'"
         ))?;
         let asked = guest.wait_for_after(before, "Password", minute);
         if asked {
             guest.type_line(DEV_USER)?;
         }
-        guest.wait_for_after(before, "pkexit", minute);
+        guest.wait_for_after(before, "pkend", minute);
         let out = guest.output().get(before..).unwrap_or("").to_owned();
         check(
             "polkit asks an administrator's password, and takes it",
@@ -3430,6 +3430,8 @@ fn installer_test(args: &[String]) -> Result<(), String> {
     );
     let installed = guest.wait_for("hideOS is installed.", Duration::from_secs(1200));
     check("it installs", installed, &guest.output());
+    // The key comes after that line and before this one.
+    guest.wait_for("Press Enter once it is written down.", minute);
     let output = guest.output();
     let key = output
         .lines()
@@ -3932,12 +3934,14 @@ fn sysext_test(args: &[String]) -> Result<(), String> {
             && out.contains("touch=1"),
         &out,
     );
-    // The record's signature, one hex digit changed: what an attacker with
-    // root could do to the store.
+    // The record's signatures, each with its first hex digit changed: what an
+    // attacker with root could do to the store. Each by its own digit: the
+    // record has one for every image the extension was added for, and a digit
+    // that differs in one may be the right one in another.
     let out = guest.run(
-        "rec=/hideos/extensions/hello-sysext; sig=$(sed -n 's/^signature=//p' $rec); \
-         [[ ${sig[1]} == 0 ]] && new=1 || new=0; \
-         sed -i \"s/^signature=./signature=$new/\" $rec && print damaged",
+        "rec=/hideos/extensions/hello-sysext; \
+         sed -i -e 's/^signature=0/signature=-/' -e 's/^signature=[^-]/signature=0/' \
+         -e 's/^signature=-/signature=1/' $rec && print damaged",
         minute,
     )?;
     check("the record can be damaged", out.contains("damaged"), &out);
@@ -4128,11 +4132,12 @@ fn seal_test(args: &[String]) -> Result<(), String> {
     check("/etc stays writable", out.contains("hello"), &out);
 
     // The objects behind /usr/bin/btrfs, found by size with zsh's L
-    // qualifier, each replaced by a copy with one byte changed — what
-    // root, or a disk edited offline, can do to the store.
+    // qualifier, each replaced by a copy with a few bytes changed — what
+    // root, or a disk edited offline, can do to the store. Here and below, a
+    // few and not one: in some builds the byte is already the one written.
     let out = guest.run(
         "size=$(stat -c %s /usr/bin/btrfs); obj=(/hideos/objects/*/*(L$size)); \
-         for o in $obj; do cp $o $o.new && print -n X | dd of=$o.new bs=1 seek=4096 \
+         for o in $obj; do cp $o $o.new && print -n not-what-was-here | dd of=$o.new bs=1 seek=4096 \
          conv=notrunc status=none && mv -f $o.new $o; done; print tampered=${#obj}",
         minute,
     )?;
@@ -4180,7 +4185,7 @@ fn seal_test(args: &[String]) -> Result<(), String> {
     );
     drop(guest);
 
-    // One byte of the UKI changed, from a system booted beside the disk:
+    // A few bytes of the UKI changed, from a system booted beside the disk:
     // what the seal cannot see, because it is the UKI that carries it. The
     // firmware has to refuse it before anything in it runs.
     println!("boot 3: the kernel image changed, from another system");
@@ -4194,7 +4199,7 @@ fn seal_test(args: &[String]) -> Result<(), String> {
     guest.shell()?;
     let out = guest.run(
         "mount /dev/vda1 /mnt && uki=(/mnt/EFI/Linux/*.efi) && \
-         size=$(stat -c %s $uki[1]) && print -n X | dd of=$uki[1] bs=1 \
+         size=$(stat -c %s $uki[1]) && print -n not-what-was-here | dd of=$uki[1] bs=1 \
          seek=$((size / 2)) conv=notrunc status=none && umount /mnt && print changed",
         minute,
     )?;
@@ -4426,11 +4431,11 @@ fn secureboot_test(args: &[String]) -> Result<(), String> {
         &out,
     );
     if up {
-        // The UKI changed by a byte, past its signature: what an attacker
-        // with the disk would do.
+        // The signed UKI changed by a few bytes: what an attacker with the
+        // disk would do.
         let out = guest.run(
             "mkdir -p /run/esp && mount /dev/disk/by-partlabel/hideos-esp /run/esp && \
-             for f in /run/esp/EFI/Linux/*.efi; do printf X | dd of=$f bs=1 seek=4096 \
+             for f in /run/esp/EFI/Linux/*.efi; do printf not-what-was-here | dd of=$f bs=1 seek=4096 \
              conv=notrunc status=none; done && umount /run/esp && print changed",
             minute,
         )?;
@@ -5033,12 +5038,12 @@ print panic-ready",
         println!("an image changed after it was built");
         install_disk(arch, MINIMAL, &disk)?;
         let mut guest = boot_until_up(arch, &dir, &disk, Some(&next_image), &mut log)?;
-        // One byte flipped 100 MiB in: inside a layer, whichever it is. In
+        // A few bytes changed 100 MiB in: inside a layer, whichever it is. In
         // /var/tmp, on the disk: the image no longer fits in /tmp, which is
         // memory.
         let out = guest.run(
             "dd if=/dev/vdb of=/var/tmp/image.tar bs=1M status=none && \
-             printf x | dd of=/var/tmp/image.tar bs=1 seek=104857600 conv=notrunc status=none && \
+             printf not-what-was-here | dd of=/var/tmp/image.tar bs=1 seek=104857600 conv=notrunc status=none && \
              print tampered",
             minute,
         )?;
