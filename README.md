@@ -25,8 +25,10 @@ for a boot that hangs. It installs beside Windows — on a disk of its own
 or in the free space of Windows's, warning about BitLocker, keeping the
 clock as Windows does — with a Startup Disk to restart in Windows, and
 NVIDIA's driver comes as a signed system extension that each update brings
-along. Not yet for daily use; see [ROADMAP.md](ROADMAP.md). Site and wiki:
-<https://youhide.github.io/hideOS/>.
+along. Not yet for daily use; see [ROADMAP.md](ROADMAP.md). To try it in an
+x86_64 virtual machine there is
+[an installer to download](docs/wiki/Install-and-recover.md#in-a-virtual-machine).
+Site and wiki: <https://youhide.github.io/hideOS/>.
 
 ![hideOS Workstation: the COSMIC desktop in hideOS's Dracula theme, its menu bar laid out like a Mac's, a terminal showing `hide status` — the running deployment, the disk, and updates from ghcr.io/youhide/hideos:workstation-edge](docs/images/workstation-desktop.png)
 

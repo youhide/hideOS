@@ -6,6 +6,40 @@ and what is left when nothing on the disk starts. The design is
 and ["Recovery"](../../ARCHITECTURE.md#recovery). All of it is exercised by
 `cargo xtask installer-test`; see [[Testing]].
 
+## In a virtual machine
+
+The Workstation's installer is a download, from the edge channel:
+[installer-workstation-x86_64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-132).
+It wants x86_64, UEFI with Secure Boot off, 4 GiB of memory, and an empty
+disk of 32 GB or more **before** it on the virtio bus. With QEMU and OVMF,
+as Debian and Ubuntu install them:
+
+```sh
+zstd -d installer-workstation-x86_64-vm.img.zst
+qemu-img create -f qcow2 hideos.qcow2 64G
+cp /usr/share/OVMF/OVMF_VARS_4M.fd hideos.vars
+
+qemu-system-x86_64 -M q35 -accel kvm -cpu host -smp 4 -m 4G \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive if=pflash,format=raw,unit=1,file=hideos.vars \
+    -drive if=virtio,format=qcow2,file=hideos.qcow2 \
+    -drive if=virtio,format=raw,readonly=on,file=installer-workstation-x86_64-vm.img \
+    -vga none -device virtio-vga -device qemu-xhci -device usb-kbd -device usb-tablet \
+    -nic user,model=virtio-net-pci -serial none
+```
+
+Enter takes what it offers, and it turns the machine off when it is done.
+The same command without the installer's line starts hideOS at its
+first-boot setup.
+
+- `-serial none` is there for a reason: the images published today give a
+  root shell, with no password, to whoever has the machine's serial port.
+- Nothing signs the file yet. What is published beside it, the
+  [manifest](https://youhide.github.io/hideOS/installer/edge/workstation-x86_64.json),
+  has its sizes and SHA-256: that says the download is complete, not who
+  made it.
+- NVIDIA's driver is not in it.
+
 ## The installer medium
 
 ```sh

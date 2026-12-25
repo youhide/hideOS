@@ -790,9 +790,9 @@ panics, one that hangs. Each must end in the previous deployment.
   firmware with no keys to one that enforces hideOS's.
 - **What nothing signs yet: the installer medium.** Its kernel image and boot
   manager are signed for the firmware, but the file a person downloads has
-  only a checksum, which proves what the address says and no more. A
-  manifest beside it — version, edition, channel, architecture, sizes,
-  SHA-256 — should be signed. **Open**: with which key, and where its private
+  only a checksum, which proves what the address says and no more. The
+  manifest on the site — `installer/CHANNEL/EDITION-ARCH.json`: version,
+  edition, channel, architecture, address, sizes, SHA-256 — should be signed. **Open**: with which key, and where its private
   half is kept. The development key below is public, and will not do.
 - **Until then, a development key.** `cargo xtask image` signs the UKI and
   the boot manager with Debian's "snakeoil" key, which Debian's OVMF ships

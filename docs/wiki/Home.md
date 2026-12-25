@@ -41,8 +41,10 @@ Pre-alpha, on x86_64:
 - Secure Boot with hideOS's own keys, enrolled by the installer;
   hidelogin, in place of elogind, for sessions, seats and power.
 
-Not yet: an installer to download — it is built from source, see
-[[Install and recover]] — and aarch64 images. The milestones are H0 to H8 in
+- An installer of the Workstation for x86_64 virtual machines, to download:
+  see [[Install and recover]].
+
+Not yet: a signature on what is downloaded, and aarch64 images. The milestones are H0 to H8 in
 [ROADMAP.md](../../ROADMAP.md).
 
 ## Pages
