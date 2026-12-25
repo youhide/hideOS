@@ -4,19 +4,21 @@
 # that moved itself below its unit's cgroup, as a container engine does;
 # v0.2.2 hands it the CPU, CPU-set and I/O controllers for its containers'
 # limits, and starts it again after it was killed there; v0.2.3 does so
-# with a Linux machine's cgroups left behind (`subgroup`); and v0.2.4 lets
-# everything ask for 524288 open files, where the kernel gives 4096.
+# with a Linux machine's cgroups left behind (`subgroup`); v0.2.4 lets
+# everything ask for 524288 open files, where the kernel gives 4096; and
+# v0.2.5 outlives a console that stops taking its lines, which is what the
+# screen becomes at a shutdown where there is no serial port.
 [package]
 name = "oxinit"
-version = "0.2.4"
+version = "0.2.5"
 description = "Service manager and PID 1"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/oxinit"
 
 # TLS only: GitHub's archive of the release tag.
 [[source]]
-url = "https://github.com/youhide/oxinit/archive/refs/tags/v0.2.4.tar.gz"
-sha256 = "e1419439f3ffca8a9da66195002dc761733f7b5cb2702731406b54926b6440ef"
+url = "https://github.com/youhide/oxinit/archive/refs/tags/v0.2.5.tar.gz"
+sha256 = "5cb0e51f0a6ea80d71638f7edd0b3e3e0174053375db9ead235f5617c315f434"
 
 [depends]
 build = ["toolchain", "stage1-rust"]
