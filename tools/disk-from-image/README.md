@@ -34,3 +34,26 @@ machine's virtio console. The kernel writes its messages to both.
 
 The image is as published. The first update the disk takes brings a UKI with
 its own command line, so what `HIDEOS_CONSOLE` said ends there.
+
+## An installer medium
+
+`make-installer.sh` writes the installer for a virtual machine instead: what
+`cargo xtask installer --edition workstation --no-extensions` makes, with the
+system as published and the installer of this checkout. Nothing is run in
+QEMU, so it does not matter whether there is a `/dev/kvm`. With the same
+container and the same `/work`:
+
+```sh
+docker run --rm --platform linux/amd64 \
+    --volume "$PWD":/src --volume hideos-disk:/work --volume "$PWD/..":/out \
+    hideos-disk tools/disk-from-image/make-installer.sh workstation /out/hideos-installer
+```
+
+The directory gets three files: `installer-workstation-x86_64-vm.img`, the
+raw image; the same with `.zst`; and a `.json` with the version, the sizes
+and the SHA-256 of both, which is what hideCore reads. `HIDEOS_PACK=no`
+leaves the last two out, and most of the time with them.
+
+It is not signed: Secure Boot off. The installed system says on the screen
+what a published one says on a serial port, until the first update brings a
+kernel image with its own command line.

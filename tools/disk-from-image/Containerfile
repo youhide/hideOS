@@ -1,11 +1,13 @@
-# What make.sh needs to make a disk of a published image. Not the builder:
-# nothing of hideOS is built here but hideforge and hideBoot, and changing
-# the builder would rebuild everything built in it.
+# What make.sh and make-installer.sh need to make a disk, or an installer
+# medium, of a published image. Not the builder: nothing of hideOS is built
+# here but hideforge, hide and hideBoot, and changing the builder would
+# rebuild everything built in it.
 FROM docker.io/library/rust:1-trixie
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates cpio curl perl qemu-system-x86 skopeo \
+        ca-certificates cpio curl dosfstools gdisk mtools perl qemu-system-x86 \
+        skopeo systemd-boot-efi systemd-ukify zstd \
     && rm -rf /var/lib/apt/lists/* \
     && rustup target add x86_64-unknown-uefi
 
