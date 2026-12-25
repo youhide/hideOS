@@ -63,6 +63,7 @@ fn main() -> ExitCode {
         Some("secureboot-test") => secureboot_test(args.get(1..).unwrap_or_default()),
         Some("installer") => installer(args.get(1..).unwrap_or_default()).map(|_| ()),
         Some("installer-test") => installer_test(args.get(1..).unwrap_or_default()),
+        Some("host-install-test") => host_install_test(args.get(1..).unwrap_or_default()),
         Some("beside-test") => beside_test(args.get(1..).unwrap_or_default()),
         Some("screenshot") => screenshot(args.get(1..).unwrap_or_default()),
         Some("hideboot-screenshot") => hideboot_screenshot(args.get(1..).unwrap_or_default()),
@@ -126,11 +127,16 @@ fn usage() -> &'static str {
     installer [--arch ARCH] [--edition E]
                                   an installer medium: a disk image with the
                                   installer and E's payload, for a USB stick
+                                  --no-extensions: without NVIDIA's driver,
+                                  for a virtual machine
     installer-test [--arch ARCH] [--edition E]
                                   boot the installer beside an empty disk,
                                   answer it, and boot what it installed; the
                                   Workstation's asks only about the disk and
                                   starts first-boot setup
+    host-install-test             install a Workstation as the program that runs
+                                  the virtual machine does, over a virtio
+                                  port, with nothing typed
     nvidia-test [--arch ARCH]     the nvidia extension on a Workstation:
                                   installed with it, as the installer does
                                   from its medium, merged, its modules
@@ -3083,9 +3089,14 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
     }
     let minimal = image_dir(MINIMAL, arch)?;
     let payload = image_dir(edition, arch)?.join("payload.tar");
-    let out = workspace_root()?
-        .join("target/images")
-        .join(format!("installer-{}-{}.img", edition.name, arch.name));
+    // Without the extensions — NVIDIA's driver — for a virtual machine,
+    // which has no such GPU: the same images, packed a second time.
+    let bare = args.iter().any(|a| a == "--no-extensions");
+    let suffix = if bare { "-vm" } else { "" };
+    let out = workspace_root()?.join("target/images").join(format!(
+        "installer-{}-{}{suffix}.img",
+        edition.name, arch.name
+    ));
     let in_builder = |path: &Path| -> Result<String, String> {
         let root = workspace_root()?;
         let relative = path
@@ -3099,7 +3110,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         "BOOTX64.EFI"
     };
     // The payload image's extensions, built for it, in one tar.
-    let extensions = if extensions_of(edition).is_empty() {
+    let extensions = if bare || extensions_of(edition).is_empty() {
         None
     } else {
         let dir = image_dir(edition, arch)?;
@@ -3543,6 +3554,143 @@ fn installer_setup_test(args: &[String]) -> Result<(), String> {
             "{}: the {} installer leaves the rest to first-boot setup",
             arch.name, edition.name
         );
+        Ok(())
+    } else {
+        Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
+    }
+}
+
+/// The Workstation installed with nothing typed: this test is the program
+/// that runs the machine, on the port `hide::unattended` describes. First a
+/// disk that is not there, which has to be refused; then the empty one.
+fn host_install_test(args: &[String]) -> Result<(), String> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    let arch = find_arch(args)?;
+    let edition = *EDITIONS
+        .iter()
+        .find(|e| e.name == "workstation")
+        .ok_or("there is no workstation edition")?;
+    let mut of_workstation = args.to_vec();
+    of_workstation.extend(["--edition", "workstation", "--no-extensions"].map(str::to_owned));
+    let medium = installer(&of_workstation)?;
+    let minimal = image_dir(MINIMAL, arch)?;
+    let dir = image_dir(edition, arch)?;
+    let disk = dir.join("host-install-test.raw");
+    let _ = fs::remove_file(&disk);
+    fs::File::create(&disk)
+        .and_then(|f| f.set_len(DISK_SIZE))
+        .map_err(|e| format!("creating {}: {e}", disk.display()))?;
+    let socket = env::temp_dir().join(format!("hideos-host-install-{}", process::id()));
+
+    // One start of the installer, answered `answer`: its lines, and whether
+    // the machine turned itself off after the last.
+    let install = |answer: &str| -> Result<(Vec<String>, bool), String> {
+        fresh_firmware_variables(&minimal);
+        let _ = fs::remove_file(&socket);
+        let mut command = disk_qemu(arch, MINIMAL, &minimal, false)?;
+        command
+            .arg("-drive")
+            .arg(format!("if=virtio,format=raw,file={}", disk.display()))
+            .arg("-drive")
+            .arg(format!(
+                "if=virtio,format=raw,readonly=on,file={}",
+                medium.display()
+            ))
+            .args(["-device", "virtio-serial-pci", "-chardev"])
+            .arg(format!(
+                "socket,id=host,path={},server=on,wait=off",
+                socket.display()
+            ))
+            .args([
+                "-device",
+                "virtserialport,chardev=host,name=os.hide.Install1",
+            ]);
+        let mut guest = Guest::spawn(arch, command)?;
+        let started = Instant::now();
+        let port = loop {
+            match UnixStream::connect(&socket) {
+                Ok(port) => break port,
+                Err(e) if started.elapsed() > Duration::from_secs(20) => {
+                    return Err(format!("the port's socket: {e}"));
+                }
+                Err(_) => thread::sleep(Duration::from_millis(100)),
+            }
+        };
+        port.set_read_timeout(Some(Duration::from_secs(600)))
+            .map_err(|e| e.to_string())?;
+        let mut writer = port.try_clone().map_err(|e| e.to_string())?;
+        let mut lines = Vec::new();
+        for line in BufReader::new(port).lines() {
+            let Ok(line) = line else { break };
+            if line.contains("\"asking\"") {
+                writer
+                    .write_all(format!("{answer}\n").as_bytes())
+                    .map_err(|e| e.to_string())?;
+            }
+            let last = line.contains("\"done\"") || line.contains("\"failed\"");
+            lines.push(line);
+            if last {
+                break;
+            }
+        }
+        let started = Instant::now();
+        while !guest.exited() && started.elapsed() < Duration::from_secs(60) {
+            thread::sleep(Duration::from_millis(200));
+        }
+        Ok((lines, guest.exited()))
+    };
+    let mut failures = Vec::new();
+    let mut check = |name: &str, ok: bool, detail: &str| {
+        println!("  {}  {name}", if ok { "ok  " } else { "FAIL" });
+        if !ok {
+            println!("        {}", detail.replace('\n', "\n        "));
+            failures.push(name.to_owned());
+        }
+    };
+
+    let (lines, off) = install(r#"{"install":{"disk":"/dev/none","encrypt":true}}"#)?;
+    check(
+        "a disk that is not there is refused, and the machine turns off",
+        off && lines.last().is_some_and(|l| l.contains("\"failed\"")),
+        &lines.join("\n"),
+    );
+    let (lines, off) = install(r#"{"install":{"disk":"/dev/vda","encrypt":true}}"#)?;
+    check(
+        "the empty disk is offered, and installed on with nothing typed",
+        off && lines
+            .first()
+            .is_some_and(|l| l.contains(r#""path":"/dev/vda""#) && l.contains(r#""empty":true"#))
+            && lines.last().is_some_and(|l| l.contains("\"done\"")),
+        &lines.join("\n"),
+    );
+    check(
+        "it says how far it is",
+        lines
+            .iter()
+            .filter(|l| l.contains("\"installing\""))
+            .count()
+            > 10,
+        &lines.join("\n"),
+    );
+    let _ = fs::remove_file(&socket);
+
+    fresh_firmware_variables(&dir);
+    let mut command = disk_qemu(arch, edition, &dir, false)?;
+    command
+        .arg("-drive")
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
+        .args(DESKTOP_DEVICES);
+    let guest = Guest::spawn(arch, command)?;
+    let up = guest.wait_for(
+        "reached target default",
+        arch.timeout.max(Duration::from_secs(300)),
+    );
+    check("the disk it wrote starts", up, &guest.output());
+    drop(guest);
+    let _ = fs::remove_file(&disk);
+    if failures.is_empty() {
+        println!("{}: the host installs without a question", arch.name);
         Ok(())
     } else {
         Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
@@ -6260,6 +6408,7 @@ const ROUND: &[&str] = &[
     "update-test",
     "setup-test",
     "installer-test --edition workstation",
+    "host-install-test",
     "desktop-test",
     "registry-test",
     "secureboot-test",

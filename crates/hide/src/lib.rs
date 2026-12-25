@@ -25,3 +25,4 @@ pub mod startup;
 pub mod subid;
 pub mod sysusers;
 pub mod tmpfiles;
+pub mod unattended;

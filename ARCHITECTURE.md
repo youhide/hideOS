@@ -787,6 +787,12 @@ panics, one that hangs. Each must end in the previous deployment.
   `shim`, for machines whose firmware cannot be put in setup mode, may come
   later; it is not the default. `cargo xtask secureboot-test` takes a
   firmware with no keys to one that enforces hideOS's.
+- **What nothing signs yet: the installer medium.** Its kernel image and boot
+  manager are signed for the firmware, but the file a person downloads has
+  only a checksum, which proves what the address says and no more. A
+  manifest beside it — version, edition, channel, architecture, sizes,
+  SHA-256 — should be signed. **Open**: with which key, and where its private
+  half is kept. The development key below is public, and will not do.
 - **Until then, a development key.** `cargo xtask image` signs the UKI and
   the boot manager with Debian's "snakeoil" key, which Debian's OVMF ships
   already enrolled, with the private half published so that anyone can sign
@@ -860,6 +866,33 @@ The account is asked for again; a home with its name is the account's
 again. `@swap` is made anew too: a swap file kept could hold a hibernated
 system that is no longer there to resume.
 
+### Installing from the host
+
+A program that makes a virtual machine — hideCore — has asked the person
+already, on a disk it has just made. It gives the machine a virtio serial
+port named `os.hide.Install1`, and the installer speaks on it, one JSON
+object a line ([crates/hide/src/unattended.rs](crates/hide/src/unattended.rs)):
+
+| Installer | Meaning |
+|---|---|
+| `{"state":"asking","version":1,"edition":"workstation","disks":[{"path","bytes","empty"}]}` | Answer within ten seconds |
+| `{"state":"screen"}` | No answer came: the screen asks, and an answer is no longer taken |
+| `{"state":"installing","progress":0.42}` | 0 to 1; a line that cannot be delivered is dropped |
+| `{"state":"done"}` | Installed and synced to the disk |
+| `{"state":"failed","why":"…"}` | Whatever stopped it |
+
+The one answer is `{"install":{"disk":"/dev/vda","encrypt":true}}`. Only an
+empty disk is accepted, because erasing takes a person who has seen what the
+disk holds; and a field the installer does not know is a refusal rather than
+a wish passed over. After it, whichever way it ends, the machine turns itself
+off. Only the Workstation is installed so: Minimal's installer asks for the
+account and the passphrase, and those do not belong on this port.
+
+A port and not the disk or the console's text: a disk half written looks
+installed, and text is for people. The name is versioned as the D-Bus names
+are. A computer has no such port, and nothing changes on it. The host gains
+nothing by it: it has the machine's disk and memory anyway.
+
 ### Beside Windows
 
 **Decided: as Boot Camp.** Most PCs hideOS is installed on already have
@@ -925,6 +958,10 @@ as good as open to whoever holds it — and holds nothing but the system,
 which is public. Setup adds the person's passphrase and the recovery key as
 keyslots, then removes the setup keyslot and the file; from then on the
 disk opens with the TPM, the passphrase or the recovery key, as before.
+Without a TPM it is the passphrase, at every start. The volume key stays the
+one the installer made: a copy of the disk from before setup finished,
+setup key included, opens later copies too. So a virtual machine's disk
+should not be copied or snapshotted before then.
 
 **Who may do it.** `hidesetup` is a libcosmic application, run as the
 greeter's user, in the greeter's compositor: `hideos-greeter`, greetd's

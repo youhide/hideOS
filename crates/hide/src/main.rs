@@ -31,6 +31,8 @@ mod efivars;
 #[cfg(target_os = "linux")]
 mod ext;
 #[cfg(target_os = "linux")]
+mod host;
+#[cfg(target_os = "linux")]
 mod install;
 #[cfg(target_os = "linux")]
 mod installer;
@@ -40,7 +42,6 @@ mod power;
 mod recovery_system;
 #[cfg(target_os = "linux")]
 mod registry;
-#[cfg(target_os = "linux")]
 mod screen;
 mod secureboot;
 #[cfg(target_os = "linux")]

@@ -36,6 +36,9 @@ const SUBVOLUMES: &[&str] = &["@store", "@etc", "@var", "@home"];
 /// Where the payload's top-level directories go.
 const PAYLOAD_DIRS: &[(&str, &str)] = &[("repo", "@store"), ("etc", "@etc")];
 const WORK: &str = "/run/hide-install";
+/// How much of an install the unpacking is, for whoever is told of it; the
+/// rest is the sealing. Measured in QEMU: 64 seconds and 74.
+const UNPACKING: f32 = 0.5;
 /// fs-verity: SHA-256 over 4 KiB blocks, what composefs repositories use.
 const VERITY_SHA256: u8 = 1;
 const VERITY_BLOCK: u32 = 4096;
@@ -169,6 +172,12 @@ fn parse(args: &[String]) -> Result<Options> {
 }
 
 pub(crate) fn install(options: &Options) -> Result<()> {
+    install_telling(options, &mut |_| {})
+}
+
+/// `install`, saying how far it is, from 0 to 1. Nearly all of the time is
+/// the unpacking and the sealing, so those are what is counted.
+pub(crate) fn install_telling(options: &Options, tell: &mut dyn FnMut(f32)) -> Result<()> {
     let disk = &options.disk;
     let (esp, partition_2) = if options.keep_home {
         say(&format!(
@@ -313,11 +322,15 @@ pub(crate) fn install(options: &Options) -> Result<()> {
     }
 
     say(&format!("unpacking {}", options.payload.display()));
-    let digest = unpack(&options.payload, &root_mount, &esp_mount)?;
+    let digest = unpack(&options.payload, &root_mount, &esp_mount, &mut |part| {
+        tell(part * UNPACKING)
+    })?;
 
     say("enabling fs-verity on every object");
     let objects = root_mount.join("@store/objects");
-    let count = enable_verity(&objects)?;
+    let count = enable_verity(&objects, &mut |part| {
+        tell(UNPACKING + part * (1.0 - UNPACKING))
+    })?;
     // meta.json sealed too: composefs then opens the store as one that
     // requires fs-verity, and seals every object an update writes.
     seal(&root_mount.join("@store/meta.json"))?;
@@ -701,9 +714,19 @@ fn wait_for_partition(disk: &Path, number: u32) -> Result<PathBuf> {
 
 /// Extracts the payload: `repo/` into @store, `etc/` into @etc, `esp/` onto
 /// the ESP. Returns the image digest from `image.digest`.
-fn unpack(payload: &Path, root: &Path, esp: &Path) -> Result<String> {
-    let file = fs::File::open(payload).with_context(|| format!("opening {}", payload.display()))?;
-    let mut archive = tar::Archive::new(file);
+fn unpack(payload: &Path, root: &Path, esp: &Path, tell: &mut dyn FnMut(f32)) -> Result<String> {
+    use std::io::Seek;
+    let mut file =
+        fs::File::open(payload).with_context(|| format!("opening {}", payload.display()))?;
+    // By seeking: a partition's metadata has no length.
+    let total = file.seek(std::io::SeekFrom::End(0))?;
+    file.rewind()?;
+    let mut archive = tar::Archive::new(Counted {
+        file,
+        read: 0,
+        total,
+        tell,
+    });
     archive.set_preserve_permissions(true);
     archive.set_preserve_mtime(true);
     archive.set_unpack_xattrs(true);
@@ -749,11 +772,28 @@ fn unpack(payload: &Path, root: &Path, esp: &Path) -> Result<String> {
     digest.context("the payload has no image.digest")
 }
 
+/// The payload as it is read, saying how much of it has been.
+struct Counted<'a> {
+    file: fs::File,
+    read: u64,
+    total: u64,
+    tell: &'a mut dyn FnMut(f32),
+}
+
+impl Read for Counted<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.file.read(buffer)?;
+        self.read += n as u64;
+        (self.tell)((self.read as f64 / self.total.max(1) as f64) as f32);
+        Ok(n)
+    }
+}
+
 /// Enables fs-verity on every regular file under `objects`. Each file must
 /// be closed for writing, which, freshly unpacked and synced, they are.
-fn enable_verity(objects: &Path) -> Result<usize> {
+fn enable_verity(objects: &Path, tell: &mut dyn FnMut(f32)) -> Result<usize> {
     rustix::fs::sync();
-    let mut count = 0;
+    let mut files = Vec::new();
     let mut pending = vec![objects.to_path_buf()];
     while let Some(dir) = pending.pop() {
         for entry in fs::read_dir(&dir)? {
@@ -762,12 +802,15 @@ fn enable_verity(objects: &Path) -> Result<usize> {
             if kind.is_dir() {
                 pending.push(entry.path());
             } else if kind.is_file() {
-                seal(&entry.path())?;
-                count += 1;
+                files.push(entry.path());
             }
         }
     }
-    Ok(count)
+    for (i, file) in files.iter().enumerate() {
+        seal(file)?;
+        tell((i + 1) as f32 / files.len() as f32);
+    }
+    Ok(files.len())
 }
 
 fn seal(path: &Path) -> Result<()> {

@@ -214,6 +214,13 @@ hideOS, first in its order; Windows's partitions, their places and
 contents are as they were; and the hardware clock is read as local time.
 See [[Install and recover]].
 
+### `host-install-test`
+
+Installs a Workstation as hideCore does, over the installer's virtio port:
+the test is the host. A disk that is not there has to be refused; the empty
+one is installed on with nothing typed, the progress told, and the machine
+turned off by itself both times. Then the disk boots.
+
 ### `installer-test`
 
 Builds an installer medium and drives it as a person would: boots it beside

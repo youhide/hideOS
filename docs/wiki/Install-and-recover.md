@@ -77,6 +77,24 @@ password, and shows the recovery key once.
 It installs with the same code as `hide install` (the code `cargo xtask
 install` runs to make development disks). See [[Disk and encryption]].
 
+## From the program that runs a virtual machine
+
+With a virtio serial port named `os.hide.Install1`, the installer takes the
+disk and whether to encrypt it from the program that made the machine, tells
+it how far it is and how it ended, and turns the machine off. The lines are
+in [ARCHITECTURE.md, "Installing from the host"](../../ARCHITECTURE.md#installing-from-the-host).
+In QEMU:
+
+```sh
+-device virtio-serial-pci \
+-chardev socket,id=host,path=install.sock,server=on,wait=off \
+-device virtserialport,chardev=host,name=os.hide.Install1
+```
+
+`cargo xtask installer --edition workstation --no-extensions` writes the
+medium for it, `installer-workstation-x86_64-vm.img`: the same images without
+NVIDIA's driver.
+
 ## Beside Windows
 
 As Boot Camp Assistant does (ARCHITECTURE.md, "Beside Windows"). The

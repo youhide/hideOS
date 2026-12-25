@@ -14,8 +14,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
 
+use hide::unattended::Say;
+
+use crate::host::Host;
 use crate::install::{
-    Options, install, is_luks, memory_mib, mount_pseudo_filesystems, opens, partition_on,
+    Options, install_telling, is_luks, memory_mib, mount_pseudo_filesystems, opens, partition_on,
 };
 
 /// The installer medium's partition holding the payload, raw.
@@ -27,21 +30,39 @@ pub fn run() -> Result<()> {
         mount_pseudo_filesystems()?;
         crate::screen::use_it_without_a_console();
     }
-    let result = interact();
+    let mut host = Host::find();
+    // Whether there is a person at the screen, as there is without a host.
+    let mut attended = host.is_none();
+    let result = interact(&mut host, &mut attended);
     if let Err(error) = &result {
         println!();
         println!("The installation failed: {error:#}");
     }
+    if let Some(host) = &mut host {
+        // Said once it is true, whatever happens to the machine next.
+        rustix::fs::sync();
+        host.tell(&match &result {
+            Ok(()) => Say::Done,
+            Err(error) => Say::Failed {
+                why: format!("{error:#}"),
+            },
+        });
+        // The write is queued, not read: time for the host to take it
+        // before there is no machine to take it from.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
     if pid1 {
         println!();
-        ask("Press Enter to turn the machine off.")?;
+        if attended {
+            ask("Press Enter to turn the machine off.")?;
+        }
         rustix::fs::sync();
         let _ = rustix::system::reboot(rustix::system::RebootCommand::PowerOff);
     }
     result
 }
 
-fn interact() -> Result<()> {
+fn interact(host: &mut Option<Host>, attended: &mut bool) -> Result<()> {
     println!();
     println!("hideOS installer");
     println!();
@@ -66,6 +87,23 @@ fn interact() -> Result<()> {
             disk.holds.describe()
         );
     }
+    let edition = payload_edition(&payload).unwrap_or_else(|| "minimal".to_owned());
+    if let Some(host) = host {
+        // Minimal's account and passphrase are a person's to type.
+        if edition != "minimal"
+            && let Some((disk, encrypt)) = asked_by_host(host, &edition, &disks)?
+        {
+            return install_for_host(host, payload, &disks, disk, encrypt);
+        }
+        *attended = true;
+        host.tell(&Say::Screen);
+    }
+    let mut tell = |progress: f32| {
+        if let Some(host) = host {
+            host.progress(progress);
+        }
+    };
+
     let holds: Vec<_> = disks.iter().map(|d| d.holds.clone()).collect();
     let preselected = hide::disks::preselected(&holds);
     let question = match preselected {
@@ -144,7 +182,6 @@ fn interact() -> Result<()> {
     // The Workstation sets up at its first boot, as a Mac does: the person,
     // their passphrase and the recovery key are hidesetup's. Minimal has
     // no screen for that, and asks here.
-    let edition = payload_edition(&payload).unwrap_or_else(|| "minimal".to_owned());
     if edition != "minimal" {
         return install_for_setup(
             payload,
@@ -157,6 +194,7 @@ fn interact() -> Result<()> {
                 extensions,
             },
             existing_root.as_deref(),
+            &mut tell,
         );
     }
 
@@ -218,7 +256,7 @@ fn interact() -> Result<()> {
         clock_local,
         extensions,
     };
-    install(&options)?;
+    install_telling(&options, &mut tell)?;
     copy_recovery()?;
     enroll_secure_boot(bitlocker)?;
 
@@ -249,6 +287,7 @@ fn install_for_setup(
     target: PathBuf,
     placement: Placement,
     existing_root: Option<&Path>,
+    mut tell: &mut dyn FnMut(f32),
 ) -> Result<()> {
     let Placement {
         keep_home,
@@ -273,12 +312,7 @@ fn install_for_setup(
                 "n" | "no"
             );
             if encrypt {
-                let mut random = [0u8; 32];
-                fs::File::open("/dev/urandom")
-                    .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut random))
-                    .context("reading /dev/urandom")?;
-                let key: String = random.iter().map(|b| format!("{b:02x}")).collect();
-                (Some(key), true)
+                (Some(new_setup_key()?), true)
             } else {
                 (None, false)
             }
@@ -299,13 +333,91 @@ fn install_for_setup(
         clock_local,
         extensions,
     };
-    install(&options)?;
+    install_telling(&options, &mut tell)?;
     copy_recovery()?;
     enroll_secure_boot(bitlocker)?;
     println!();
     println!("hideOS is installed. Remove the installer and restart:");
     println!("the first start sets it up — language, network and your account.");
     Ok(())
+}
+
+/// The disk the host wants hideOS on and whether to encrypt it, or none when
+/// it does not say.
+fn asked_by_host<'a>(
+    host: &mut Host,
+    edition: &str,
+    disks: &'a [Disk],
+) -> Result<Option<(&'a Disk, bool)>> {
+    let path = |disk: &Disk| format!("/dev/{}", disk.name);
+    let offered: Vec<_> = disks
+        .iter()
+        .map(|disk| hide::unattended::Disk {
+            path: path(disk),
+            bytes: disk.bytes,
+            empty: disk.holds == hide::disks::Holds::Empty,
+        })
+        .collect();
+    println!("Asking the program that runs this machine.");
+    let Some(line) = host.ask(&Say::Asking {
+        version: 1,
+        edition: edition.to_owned(),
+        disks: offered.clone(),
+    }) else {
+        println!("It does not answer.");
+        return Ok(None);
+    };
+    let request = hide::unattended::request(&line, &offered)?;
+    let disk = disks
+        .iter()
+        .find(|disk| path(disk) == request.disk)
+        .context("the disk is gone")?;
+    Ok(Some((disk, request.encrypt)))
+}
+
+/// The Workstation on an empty disk of a virtual machine, with nothing
+/// asked: the person has answered the program that made the machine.
+fn install_for_host(
+    host: &mut Host,
+    payload: PathBuf,
+    disks: &[Disk],
+    disk: &Disk,
+    encrypt: bool,
+) -> Result<()> {
+    println!("Installing on {}, as it asks.", disk.name);
+    let options = Options {
+        payload,
+        disk: Path::new("/dev").join(&disk.name),
+        poweroff: false,
+        user: None,
+        encrypt: encrypt.then(new_setup_key).transpose()?,
+        recovery_key: None,
+        swap_mib: Some(memory_mib()?),
+        keep_home: false,
+        setup_key: encrypt,
+        beside: false,
+        clock_local: disks.iter().any(|d| d.holds.has_windows()),
+        extensions: extensions_for_this_machine(),
+    };
+    install_telling(&options, &mut |progress| host.progress(progress))?;
+    copy_recovery()?;
+    // With BitLocker on another disk this is a question, and stays as it is.
+    if !disks.iter().any(|d| d.holds.bitlocker()) {
+        enroll_secure_boot(false)?;
+    }
+    println!();
+    println!("hideOS is installed.");
+    Ok(())
+}
+
+/// A random key for a disk nobody owns yet; see ARCHITECTURE.md, "The disk
+/// before anyone owns it".
+fn new_setup_key() -> Result<String> {
+    let mut random = [0u8; 32];
+    fs::File::open("/dev/urandom")
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut random))
+        .context("reading /dev/urandom")?;
+    Ok(random.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// The edition a payload installs, from the name of the kernel image it
