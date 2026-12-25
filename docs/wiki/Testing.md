@@ -219,7 +219,9 @@ See [[Install and recover]].
 Installs a Workstation as hideCore does, over the installer's virtio port:
 the test is the host. A disk that is not there has to be refused; the empty
 one is installed on with nothing typed, the progress told, and the machine
-turned off by itself both times. Then the disk boots.
+turned off by itself both times. Then the disk boots; and once more without a
+serial port, where the power button has to turn it off for good. A reset there
+resets, unlike in the other tests, where it would pass for a power off.
 
 ### `installer-test`
 

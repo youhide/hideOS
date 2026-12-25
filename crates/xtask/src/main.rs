@@ -3746,6 +3746,43 @@ fn host_install_test(args: &[String]) -> Result<(), String> {
     );
     check("the disk it wrote starts", up, &guest.output());
     drop(guest);
+
+    // As hideCore starts it: no serial port, so nothing can be read, and a
+    // reset that resets. Every other boot here turns one into QEMU exiting,
+    // which looks the same as a power off: 0.2.4 of oxinit panicked in this
+    // very shutdown, and no test saw it.
+    let _ = fs::remove_file(&socket);
+    let mut command = disk_qemu(arch, edition, &dir, false)?;
+    command
+        .arg("-drive")
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
+        .args(DESKTOP_DEVICES)
+        .args(["-action", "reboot=reset"])
+        .args(["-display", "none", "-serial", "none", "-monitor"])
+        .arg(format!("unix:{},server,nowait", socket.display()))
+        .stdin(Stdio::null());
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("could not start {}: {e}", arch.qemu))?;
+    let started = Instant::now();
+    let mut off = false;
+    // Pressed again and again: before hidelogin watches it, nobody does.
+    while !off && started.elapsed() < arch.timeout.max(Duration::from_secs(180)) {
+        thread::sleep(Duration::from_secs(20));
+        if let Ok(mut monitor) = UnixStream::connect(&socket) {
+            let _ = monitor.write_all(b"system_powerdown\n");
+            thread::sleep(Duration::from_secs(1));
+        }
+        off = !matches!(child.try_wait(), Ok(None));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    check(
+        "without a serial port, the power button turns it off, and it stays off",
+        off,
+        "it was still running, or had started again",
+    );
+    let _ = fs::remove_file(&socket);
     let _ = fs::remove_file(&disk);
     if failures.is_empty() {
         println!("{}: the host installs without a question", arch.name);
