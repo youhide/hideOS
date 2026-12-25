@@ -150,6 +150,10 @@ keyboard makes a file and turns the machine off, and a second boot, with a
 serial port, finds the file. x86_64 only: QEMU's aarch64 machine always has
 its port.
 
+Then the installer on the same machine, with an empty disk: it has to be
+there waiting after two minutes, and to turn the machine off when it is
+answered no.
+
 ### `power-test`
 
 Installs Minimal, checks the swap file is on and the kernel knows where to

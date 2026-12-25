@@ -2800,6 +2800,77 @@ fn console_test(args: &[String]) -> Result<(), String> {
         });
     }
     println!("  ok    without a serial port it boots, and the screen is the console");
+    installer_console_test(arch, args)
+}
+
+/// The installer on a machine without a serial port, an empty disk and a
+/// keyboard: it asks on the screen, and takes no for an answer. Nothing can
+/// be read from here, so what tells is when the machine turns off: not
+/// before it is answered — an installer that cannot write its questions ends
+/// at once — and soon after.
+fn installer_console_test(arch: Arch, args: &[String]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::net::UnixStream;
+    let medium = installer(args)?;
+    let dir = image_dir(MINIMAL, arch)?;
+    let disk = dir.join("installer-console-test.raw");
+    let _ = fs::remove_file(&disk);
+    fresh_firmware_variables(&dir);
+    fs::File::create(&disk)
+        .and_then(|f| f.set_len(DISK_SIZE))
+        .map_err(|e| format!("creating {}: {e}", disk.display()))?;
+    let socket = env::temp_dir().join(format!("hideos-installer-console-{}", process::id()));
+    let _ = fs::remove_file(&socket);
+    let mut command = disk_qemu(arch, MINIMAL, &dir, false)?;
+    command
+        .arg("-drive")
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
+        .arg("-drive")
+        .arg(format!(
+            "if=virtio,format=raw,readonly=on,file={}",
+            medium.display()
+        ))
+        .args(["-vga", "none", "-device", "virtio-vga"])
+        .args(["-display", "none", "-serial", "none", "-monitor"])
+        .arg(format!("unix:{},server,nowait", socket.display()))
+        .stdin(Stdio::null());
+    println!("boot 3: the installer, with no serial port");
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("could not start {}: {e}", arch.qemu))?;
+    let gone_within = |child: &mut process::Child, limit: Duration| {
+        let started = Instant::now();
+        while started.elapsed() < limit {
+            if !matches!(child.try_wait(), Ok(None)) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+        false
+    };
+    let early = gone_within(&mut child, arch.timeout.max(Duration::from_secs(120)));
+    let mut ended = false;
+    if !early {
+        if let Ok(mut monitor) = UnixStream::connect(&socket) {
+            // The disk Enter chooses; no; turn the machine off.
+            for key in ["ret", "n", "ret", "ret"] {
+                let _ = monitor.write_all(format!("sendkey {key}\n").as_bytes());
+                thread::sleep(Duration::from_secs(2));
+            }
+        }
+        ended = gone_within(&mut child, Duration::from_secs(60));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = fs::remove_file(&socket);
+    let _ = fs::remove_file(&disk);
+    if early {
+        return Err("without a serial port the installer ended before it was answered".to_owned());
+    }
+    if !ended {
+        return Err("without a serial port the installer took no answer".to_owned());
+    }
+    println!("  ok    without a serial port the installer asks on the screen");
     Ok(())
 }
 
@@ -3399,7 +3470,7 @@ fn installer_setup_test(args: &[String]) -> Result<(), String> {
     let mut asked = true;
     for (prompt, text) in [
         ("Install on which disk?", "1"),
-        ("Type `erase` to continue", "erase"),
+        ("Install hideOS on it?", ""),
         ("Encrypt the disk?", "y"),
     ] {
         // A question that never comes ends the test, rather than the
@@ -3527,7 +3598,7 @@ fn installer_test(args: &[String]) -> Result<(), String> {
     let mut asked = true;
     for (prompt, text) in [
         ("Install on which disk?", "1"),
-        ("Type `erase` to continue", "erase"),
+        ("Install hideOS on it?", ""),
         ("Encrypt the disk?", "y"),
         ("Disk passphrase: ", DEV_DISK_PASSPHRASE),
         ("Disk passphrase, again: ", DEV_DISK_PASSPHRASE),

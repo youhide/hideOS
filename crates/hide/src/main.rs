@@ -41,6 +41,7 @@ mod recovery_system;
 #[cfg(target_os = "linux")]
 mod registry;
 #[cfg(target_os = "linux")]
+mod screen;
 mod secureboot;
 #[cfg(target_os = "linux")]
 mod setup;

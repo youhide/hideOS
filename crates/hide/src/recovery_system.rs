@@ -26,6 +26,7 @@ const DISK_MOUNT: &str = "/mnt";
 pub fn run() -> Result<()> {
     if rustix::process::getpid().is_init() {
         mount_pseudo_filesystems()?;
+        crate::screen::use_it_without_a_console();
     }
     loop {
         println!();

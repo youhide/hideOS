@@ -25,6 +25,7 @@ pub fn run() -> Result<()> {
     let pid1 = rustix::process::getpid().is_init();
     if pid1 {
         mount_pseudo_filesystems()?;
+        crate::screen::use_it_without_a_console();
     }
     let result = interact();
     if let Err(error) = &result {
@@ -65,14 +66,25 @@ fn interact() -> Result<()> {
             disk.holds.describe()
         );
     }
+    let holds: Vec<_> = disks.iter().map(|d| d.holds.clone()).collect();
+    let preselected = hide::disks::preselected(&holds);
+    let question = match preselected {
+        Some(_) if disks.len() == 1 => "Install on which disk? [1]: ".to_owned(),
+        Some(i) => format!(
+            "Install on which disk? [1-{}, Enter for {}]: ",
+            disks.len(),
+            i + 1
+        ),
+        None => format!("Install on which disk? [1-{}]: ", disks.len()),
+    };
     let disk = loop {
-        let answer = ask(&format!("Install on which disk? [1-{}]: ", disks.len()))?;
+        let answer = ask(&question)?;
         let choice = if answer.is_empty() {
-            Some(1)
+            preselected
         } else {
-            answer.parse::<usize>().ok()
+            answer.parse::<usize>().ok().and_then(|n| n.checked_sub(1))
         };
-        if let Some(disk) = choice.and_then(|n| disks.get(n.wrapping_sub(1))) {
+        if let Some(disk) = choice.and_then(|i| disks.get(i)) {
             break disk;
         }
     };
@@ -100,17 +112,25 @@ fn interact() -> Result<()> {
     } else if disk.holds.has_windows() {
         beside_windows(disk, minimum_bytes(&payload))?
     } else {
-        match disk.holds {
-            hide::disks::Holds::Empty => {
-                println!("hideOS will use all of {}.", disk.name)
-            }
-            _ => println!(
+        // The word is for what cannot be brought back. An empty disk has
+        // nothing to lose, and Enter is enough.
+        let go = if disk.holds == hide::disks::Holds::Empty {
+            println!("{} is empty, and hideOS will use all of it.", disk.name);
+            !matches!(
+                ask("Install hideOS on it? [Y/n]: ")?
+                    .to_lowercase()
+                    .as_str(),
+                "n" | "no"
+            )
+        } else {
+            println!(
                 "Everything on {} — {} — will be erased.",
                 disk.name,
                 disk.holds.describe()
-            ),
-        }
-        if ask("Type `erase` to continue: ")? != "erase" {
+            );
+            ask("Type `erase` to continue: ")? == "erase"
+        };
+        if !go {
             bail!("nothing was changed");
         }
         false
@@ -510,6 +530,20 @@ fn boot_sector(node: &str) -> Option<Vec<u8>> {
     Some(sector)
 }
 
+/// The first and the last MiB of a disk, where whatever is on it says so.
+fn ends(device: &Path, bytes: u64) -> std::io::Result<(Vec<u8>, Vec<u8>)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let size = bytes.min(1 << 20);
+    let file = fs::File::open(device)?;
+    let read = |at: u64| -> std::io::Result<Vec<u8>> {
+        let mut part = Vec::new();
+        (&file).seek(SeekFrom::Start(at))?;
+        (&file).take(size).read_to_end(&mut part)?;
+        Ok(part)
+    };
+    Ok((read(0)?, read(bytes - size)?))
+}
+
 /// Disks a person might install on: not the medium, not RAM, loop or
 /// optical devices, nothing of zero size.
 fn disks(medium: Option<&str>) -> Result<Vec<Disk>> {
@@ -545,7 +579,11 @@ fn disks(medium: Option<&str>) -> Result<Vec<Disk>> {
                         .and_then(hide::disks::volume)
                 })
             })
-            .unwrap_or(hide::disks::Holds::Empty);
+            // No GPT: a new disk, or one with something this cannot read.
+            .unwrap_or_else(|| match ends(&device, sectors * 512) {
+                Ok((first, last)) if hide::disks::blank(&first, &last) => hide::disks::Holds::Empty,
+                _ => hide::disks::Holds::Unknown,
+            });
         // A disk with no GPT at all is all free to an install that erases
         // it, and none beside.
         // hideOS's own partitions count as free: an install beside

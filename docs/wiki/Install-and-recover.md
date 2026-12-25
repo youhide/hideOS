@@ -54,8 +54,18 @@ firmware that cannot be put in setup mode, may come later.
 [crates/hide/src/installer.rs](../../crates/hide/src/installer.rs). On the
 console it asks:
 
-1. which disk, from a numbered list, and `erase` typed out to confirm;
-2. whether to encrypt it.
+1. which disk, from a numbered list; Enter takes the only disk, or the only
+   empty one;
+2. `erase` typed out to confirm, or only Enter when the disk is empty;
+3. whether to encrypt it.
+
+A disk is empty when it has a GPT without partitions, or no GPT and nothing
+but zeros in its first and last MiB. An old partition table or a file system
+on the whole disk is "data of an unknown kind", and takes the word.
+
+When it is done, or has failed, it waits for Enter and turns the machine
+off. The console is the screen on a machine without a serial port, whatever
+the kernel's command line says.
 
 That is all for the Workstation, as for a Mac: the rest is the first
 start's. The installer writes the disk, and an encrypted one gets a random

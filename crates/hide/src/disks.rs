@@ -112,8 +112,11 @@ pub fn volume(boot_sector: &[u8]) -> Option<Volume> {
 /// What a disk holds, in the installer's words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Holds {
-    /// No partitions.
+    /// No partitions, and nothing else.
     Empty,
+    /// No GPT, and not blank: an old partition table, a file system on the
+    /// whole disk, or data.
+    Unknown,
     /// hideOS's own partitions.
     HideOs,
     /// Windows's system: its reserved or recovery partition, beside data;
@@ -155,11 +158,34 @@ pub fn holds(table: &Table, volume_of: impl Fn(&Partition) -> Option<Volume>) ->
     }
 }
 
+/// Whether a disk without a GPT is new, from its first and last MiB: an old
+/// partition table, a file system, LUKS and RAID all start in one or end in
+/// the other. A disk that could not be read is not called new.
+pub fn blank(first: &[u8], last: &[u8]) -> bool {
+    !first.is_empty() && !last.is_empty() && first.iter().chain(last).all(|b| *b == 0)
+}
+
+/// The disk Enter chooses, from what each holds: the only one there is, or
+/// the only empty one. Two empty disks are the person's to tell apart, and a
+/// disk with something on it is not picked from among others for them.
+pub fn preselected(disks: &[Holds]) -> Option<usize> {
+    if disks.len() == 1 {
+        return Some(0);
+    }
+    let mut empty = disks
+        .iter()
+        .enumerate()
+        .filter(|(_, holds)| **holds == Holds::Empty);
+    let (only, _) = empty.next()?;
+    empty.next().is_none().then_some(only)
+}
+
 impl Holds {
     /// A few words for the installer's list of disks.
     pub fn describe(&self) -> &'static str {
         match self {
             Holds::Empty => "empty",
+            Holds::Unknown => "data of an unknown kind",
             Holds::HideOs => "hideOS",
             Holds::Windows {
                 bitlocker: true,
@@ -345,6 +371,31 @@ mod tests {
         let holds = holds(&table, |_| volume(&sector(b"NTFS    ")));
         assert!(holds.has_windows());
         assert_eq!(holds.describe(), "Windows and hideOS");
+    }
+
+    #[test]
+    fn only_a_disk_of_zeros_is_blank() {
+        let zeros = vec![0u8; 1 << 20];
+        assert!(blank(&zeros, &zeros));
+        // An MBR's signature, and a file system's first block.
+        let mut mbr = zeros.clone();
+        mbr[510] = 0x55;
+        assert!(!blank(&mbr, &zeros));
+        assert!(!blank(&zeros, &mbr));
+        assert!(!blank(&[], &[]));
+    }
+
+    #[test]
+    fn enter_chooses_the_only_disk_or_the_only_empty_one() {
+        let windows = Holds::Windows {
+            bitlocker: false,
+            hideos: false,
+        };
+        assert_eq!(preselected(&[]), None);
+        assert_eq!(preselected(&[Holds::Other]), Some(0));
+        assert_eq!(preselected(&[windows.clone(), Holds::Empty]), Some(1));
+        assert_eq!(preselected(&[Holds::Empty, Holds::Empty]), None);
+        assert_eq!(preselected(&[windows, Holds::Unknown]), None);
     }
 
     #[test]
