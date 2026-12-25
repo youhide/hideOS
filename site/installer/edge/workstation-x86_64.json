@@ -1,0 +1,11 @@
+{
+  "version": "129",
+  "architecture": "x86_64",
+  "edition": "workstation",
+  "channel": "edge",
+  "url": "https://github.com/youhide/hideOS/releases/download/installer-edge-129/installer-workstation-x86_64-vm.img.zst",
+  "packed": 1878871200,
+  "packed_sha256": "1372947f78c5298dcce2019231fb1ec8ee6f7effa0d43a0977358da793ec0e46",
+  "size": 3809476608,
+  "sha256": "dca8b99d555230d62f220ca8f711b87ec2740223406978ccb630ec23f3466e20"
+}
