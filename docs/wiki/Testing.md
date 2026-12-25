@@ -260,10 +260,11 @@ page's call: the language, keyboard, time zone and account are taken; the
 account is an administrator with its home, keyboard, clock and subordinate
 IDs; the disk takes the passphrase and gives a recovery key, both open it
 and the setup key no longer does; setup finishes and answers no one after.
-The login screen lets the new account in, in its language, and the next
-boot asks for the passphrase and opens with it; the power button, pressed at
-the login screen, shuts the machine down. Saves `setup-test.png`,
-`setup-test-greeter.png` and `setup-test-desktop.png`.
+The login screen lets the new account in, in its language and with its
+notifications in the panel, and the next boot asks for the passphrase and
+opens with it; the power button, pressed at the login screen, shuts the
+machine down. Saves `setup-test.png`, `setup-test-greeter.png` and
+`setup-test-desktop.png`.
 
 ## Pictures
 

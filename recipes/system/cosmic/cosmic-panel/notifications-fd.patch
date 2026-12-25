@@ -1,0 +1,33 @@
+The panel takes the notifications socket's descriptor once. 1.9.0 takes it
+again, by its number, each time the connection to cosmic-notifications has
+failed: by then the number is another file of the panel's, which the second
+failure closes. When that file is the one that wakes the panel for its
+applets, none of them is ever answered, and the session has no panel and no
+dock until the next login.
+
+cosmic-panel's master has the same code; to be dropped with the first release
+that does not.
+
+--- a/cosmic-panel-bin/src/notifications.rs
++++ b/cosmic-panel-bin/src/notifications.rs
+@@ -4,6 +4,7 @@
+ use smithay::reexports::rustix::{self};
+ use std::os::fd::{FromRawFd, RawFd};
+ use std::os::unix::net::UnixStream;
++use std::sync::atomic::{AtomicBool, Ordering};
+ use tracing::info;
+ use zbus::connection::Builder;
+ use zbus::proxy;
+@@ -24,6 +25,12 @@
+     let fd = fd_num
+         .parse::<RawFd>()
+         .map_err(|_| anyhow::anyhow!("Invalid {} env var", PANEL_NOTIFICATIONS_FD))?;
++    // The descriptor is this process's to take once. After a failed attempt it
++    // is closed, and its number can be any other file of the panel's.
++    static TAKEN: AtomicBool = AtomicBool::new(false);
++    if TAKEN.swap(true, Ordering::Relaxed) {
++        anyhow::bail!("The socket in {} was already used", PANEL_NOTIFICATIONS_FD);
++    }
+     let fd = unsafe { rustix::fd::OwnedFd::from_raw_fd(fd) };
+ 
+     let res = fcntl_getfd(&fd).and_then(|flags| fcntl_setfd(&fd, FdFlags::CLOEXEC.union(flags)));

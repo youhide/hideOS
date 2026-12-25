@@ -1,0 +1,83 @@
+The daemon waits for the panel for as long as it takes. 1.9.0 gives up after
+one second, and at a person's first login the panel spends several writing its
+configuration: the connection then fails, and that session has no
+notifications in its panel. The wait is in a task of its own, so that
+org.freedesktop.Notifications is there meanwhile.
+
+--- a/src/subscriptions/applet.rs
++++ b/src/subscriptions/applet.rs
+@@ -18,19 +18,18 @@
+ pub async fn setup_panel_conn(tx: Sender<Input>) -> Result<Connection> {
+     let socket = setup_panel_socket()?;
+     let guid = Guid::generate();
+-    let conn = tokio::time::timeout(
+-        tokio::time::Duration::from_secs(1),
+-        Builder::socket(socket)
+-            .p2p()
+-            .server(guid)
+-            .unwrap()
+-            .serve_at(
+-                "/com/system76/NotificationsSocket",
+-                NotificationsSocket { tx },
+-            )?
+-            .build(),
+-    )
+-    .await??;
++    // No deadline: the panel connects when it is up, which on a first login,
++    // while it writes its configuration, takes several seconds.
++    let conn = Builder::socket(socket)
++        .p2p()
++        .server(guid)
++        .unwrap()
++        .serve_at(
++            "/com/system76/NotificationsSocket",
++            NotificationsSocket { tx },
++        )?
++        .build()
++        .await?;
+ 
+     Ok(conn)
+ }
+--- a/src/subscriptions/notifications.rs
++++ b/src/subscriptions/notifications.rs
+@@ -9,7 +9,7 @@
+ use std::{collections::HashMap, fmt::Debug, num::NonZeroU32};
+ use tokio::{
+     sync::mpsc::{Receiver, Sender, channel},
+-    task::JoinHandle,
++    task::{JoinHandle, JoinSet},
+ };
+ use tracing::error;
+ 
+@@ -24,19 +24,24 @@
+     notifications: Connection,
+     pub tx: Sender<Input>,
+     rx: Receiver<Input>,
+-    _panel: Option<Connection>,
++    // Holds the connection once it is made, and ends the wait when dropped.
++    _panel: JoinSet<Option<Connection>>,
+ }
+ 
+ impl Conns {
+     pub async fn new() -> zbus::Result<Self> {
+         let (tx, rx) = channel(100);
+-        let panel = match applet::setup_panel_conn(tx.clone()).await {
+-            Ok(conn) => Some(conn),
+-            Err(err) => {
+-                error!("Failed to setup panel dbus server {}", err.to_string());
+-                None
++        let mut panel = JoinSet::new();
++        let panel_tx = tx.clone();
++        panel.spawn(async move {
++            match applet::setup_panel_conn(panel_tx).await {
++                Ok(conn) => Some(conn),
++                Err(err) => {
++                    error!("Failed to setup panel dbus server {}", err.to_string());
++                    None
++                }
+             }
+-        };
++        });
+ 
+         for _ in 0..5 {
+             if let Some(conn) = ConnectionBuilder::session()

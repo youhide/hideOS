@@ -2667,6 +2667,20 @@ fn setup_test(args: &[String]) -> Result<(), String> {
         &out,
     );
     println!("        desktop: {}", png.display());
+    // The panel starts this one applet only when cosmic-notifications has
+    // answered it, which a first login, slower than any other, is the hardest
+    // on. Without that answer 1.9.0 could lose every other applet too.
+    let out = guest.run(
+        "for i in {1..60}; do for p in /proc/[0-9]*; do \
+         [[ $(tr '\\0' ' ' < $p/cmdline) == *cosmic-applet-notifications* ]] && \
+         print notifications-up && break 2; done 2>/dev/null; sleep 1; done",
+        Duration::from_secs(120),
+    )?;
+    check(
+        "a first login has its notifications in the panel",
+        out.contains("notifications-up"),
+        &out,
+    );
     guest.type_line("poweroff")?;
     let started = Instant::now();
     while !guest.exited() && started.elapsed() < minute {
