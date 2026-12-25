@@ -578,7 +578,8 @@ hidelogin is the part hideOS uses, in hideOS's terms:
 - sleep is the kernel's, and a hibernated system resumes from the swap
   file `hide swap` recorded at boot;
 - the power key is COSMIC's, which asks first, and turns the machine off while
-  nobody is signed in; the lid suspends unless a second display is connected
+  nobody is signed in, during first-boot setup too, which holds it back only
+  while it writes the account and the disk's keys; the lid suspends unless a second display is connected
   or COSMIC holds it.
 
 What it has to provide. This is a survey of the image, every consumer and

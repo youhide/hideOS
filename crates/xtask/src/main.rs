@@ -2491,6 +2491,32 @@ fn setup_test(args: &[String]) -> Result<(), String> {
     };
     let greeter = |call: &str| setup("cosmic-greeter", call);
 
+    let press = |socket: &Path| {
+        if let Ok(mut monitor) = UnixStream::connect(socket) {
+            let _ = monitor.write_all(b"system_powerdown\n");
+            thread::sleep(Duration::from_secs(1));
+        }
+    };
+
+    // How hideCore turns a machine off, which it may do before anyone has
+    // set it up.
+    println!("boot 0: the power button, before setup");
+    let mut guest = start(&socket)?;
+    let up = guest.wait_for("reached target default", boot_timeout);
+    let _ = guest.wait_for("hidelogin: watching", minute);
+    thread::sleep(Duration::from_secs(10));
+    press(&socket);
+    let started = Instant::now();
+    while !guest.exited() && started.elapsed() < minute {
+        thread::sleep(Duration::from_millis(200));
+    }
+    check(
+        "during setup, the power button shuts the machine down",
+        up && guest.exited(),
+        &guest.output(),
+    );
+    drop(guest);
+
     println!("boot 1: the setup key opens the disk, and setup is on the screen");
     let mut guest = start(&socket)?;
     let up = guest.wait_for("reached target default", boot_timeout);
@@ -2596,10 +2622,23 @@ fn setup_test(args: &[String]) -> Result<(), String> {
 
     // As long as dbus-send's own wait: Argon2 is slow on purpose, and slower
     // still with other guests beside this one.
+    // The power button is pressed meanwhile, and must wait: the machine off
+    // halfway would have a recovery key nobody was shown.
+    let button = {
+        let socket = socket.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(2));
+            if let Ok(mut monitor) = UnixStream::connect(&socket) {
+                let _ = monitor.write_all(b"system_powerdown\n");
+                thread::sleep(Duration::from_secs(1));
+            }
+        })
+    };
     let out = guest.run(
         &greeter(&format!("SecureDisk string:{DEV_USER}")),
         Duration::from_secs(300),
     )?;
+    let _ = button.join();
     let recovery = out
         .lines()
         .find_map(|l| l.trim().strip_prefix("string \""))
@@ -2630,17 +2669,36 @@ fn setup_test(args: &[String]) -> Result<(), String> {
         &out,
     );
 
+    // As a power cut leaves it between the key's place in the header and
+    // its file: the file is there and opens nothing.
+    let esp = "mount /dev/vda1 /mnt && ls /mnt/EFI/hideos; umount /mnt";
     let out = guest.run(
         &format!(
-            "{} && print finished; ls /var/lib/hide/setup-done; {}",
+            "mount /dev/vda1 /mnt && print cut > /mnt/EFI/hideos/setup.key; umount /mnt; {}; {esp}",
+            greeter("DiskNeedsPassphrase")
+        ),
+        minute,
+    )?;
+    check(
+        "a setup key that opens nothing does not ask for the disk's page again",
+        out.contains("boolean false") && out.contains("setup.key"),
+        &out,
+    );
+
+    let out = guest.run(
+        &format!(
+            "{} && print finished; ls /var/lib/hide/setup-done; {}; {esp}",
             greeter("Finish"),
             greeter("SetLanguage string:en_US.UTF-8")
         ),
         minute,
     )?;
     check(
-        "setup finishes, and answers no one after",
-        out.contains("finished") && !out.contains("No such file") && out.contains("AccessDenied"),
+        "setup finishes, clears that key, and answers no one after",
+        out.contains("finished")
+            && !out.contains("No such file")
+            && out.contains("AccessDenied")
+            && !out.contains("setup.key"),
         &out,
     );
 

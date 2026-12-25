@@ -101,11 +101,14 @@ impl Setup1 {
     /// Whether the disk waits for the person's passphrase: encrypted with
     /// the installer's setup key, which is still on the ESP. A reinstall
     /// that kept the disk's own passphrase does not, nor a disk that is
-    /// not encrypted.
+    /// not encrypted, nor one whose setup was cut short after the key had
+    /// lost its place and before its file was gone.
     async fn disk_needs_passphrase(&self) -> bool {
-        crate::deploy::Esp::mount()
-            .map(|esp| esp.path().join(SETUP_KEY).exists())
-            .unwrap_or(false)
+        let Ok(esp) = crate::deploy::Esp::mount() else {
+            return false;
+        };
+        let key = esp.path().join(SETUP_KEY);
+        key.exists() && !opens_nothing(&key).await
     }
 
     async fn set_language(
@@ -233,6 +236,7 @@ impl Setup1 {
                 "the name cannot hold `:` or `,`".into(),
             ));
         }
+        let _on = power_button_waits(connection, "making the account").await;
         let keyboard = self.keyboard.lock().ok().and_then(|k| k.clone());
         let clock24 = self.clock24.lock().ok().and_then(|c| *c);
         create_account(&full_name, &login, &password, keyboard, clock24).map_err(failed)?;
@@ -259,6 +263,7 @@ impl Setup1 {
                 "the account comes before the disk".into(),
             ));
         }
+        let _on = power_button_waits(connection, "changing the disk's keys").await;
         let key = secure_disk(&password).await.map_err(failed)?;
         say("the disk has the person's passphrase and a recovery key");
         Ok(key)
@@ -276,11 +281,36 @@ impl Setup1 {
         if made.is_none() && !has_person() {
             return Err(fdo::Error::Failed("setup needs an account first".into()));
         }
+        // What a setup cut short left behind: hidestage would try it at
+        // every start.
+        if let Ok(esp) = crate::deploy::Esp::mount() {
+            let key = esp.path().join(SETUP_KEY);
+            if key.exists() && opens_nothing(&key).await {
+                let _ = fs::remove_file(&key);
+            }
+        }
         fs::create_dir_all("/var/lib/hide").map_err(failed)?;
         write(SETUP_DONE, "", 0o644).map_err(failed)?;
         say("setup is done");
         Ok(())
     }
+}
+
+/// Until this is dropped the power button does nothing: nobody is signed in
+/// yet, so hidelogin would turn the machine off at once, in the middle of
+/// what is written here. Without hidelogin the work is done all the same.
+async fn power_button_waits(connection: &Connection, why: &str) -> Option<zbus::Message> {
+    connection
+        .call_method(
+            Some("org.freedesktop.login1"),
+            "/org/freedesktop/login1",
+            Some("org.freedesktop.login1.Manager"),
+            "Inhibit",
+            &("handle-power-key", "hideOS setup", why, "block"),
+        )
+        .await
+        .map_err(|e| say(&format!("the power button is not held back: {e}")))
+        .ok()
 }
 
 /// The greeter's user or root, and only while setup is needed.
@@ -473,6 +503,23 @@ async fn secure_disk(password: &str) -> Result<String> {
     rustix::fs::sync();
     esp.unmount()?;
     Ok(recovery)
+}
+
+/// Whether the disk refuses this setup key, by cryptsetup's own word for
+/// it. Anything else that goes wrong says nothing about the key.
+async fn opens_nothing(key: &Path) -> bool {
+    const NO_KEY_WITH_THIS_PASSPHRASE: i32 = 2;
+    let Ok(device) = luks_device().await else {
+        return false;
+    };
+    Command::new("cryptsetup")
+        .args(["open", "--test-passphrase", "--batch-mode", "--key-file"])
+        .arg(key)
+        .arg(&device)
+        .stdin(Stdio::null())
+        .output()
+        .await
+        .is_ok_and(|out| out.status.code() == Some(NO_KEY_WITH_THIS_PASSPHRASE))
 }
 
 /// The LUKS2 partition under the mapped root.
