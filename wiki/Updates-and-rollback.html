@@ -125,7 +125,14 @@ Inside the builder there is no gh, so <code>GH_TOKEN</code> is taken when it is 
 </div>
 <p>It refuses an image that is the running system, and an image of another
 edition: switching edition is meant to be <code>hide rebase</code>, which is not
-written yet. The client never trusts an image it did not compute itself:
+written yet. It also refuses an image older than one this machine has and
+would go on starting, since the boot manager takes the highest version: a
+machine moved from <code>edge</code> to <code>beta</code> or <code>stable</code> stays on what it has until
+that channel has a newer image. And plain <code>hide update</code> does not take an
+image the machine went back from, by itself or by <code>hide rollback</code>: it waits
+for a newer one, unless <code>--image</code> names it. For an image from a registry,
+what the manifest says of it is asked before anything is fetched. The client
+never trusts an image it did not compute itself:
 the build signed the UKI, the firmware checks the UKI, and the UKI names
 the digest.</p>
 <p><strong>A power cut at any instant</strong> leaves a machine that boots: the old system
@@ -210,7 +217,7 @@ shows what <code>Deployments</code> reports, goes back to the previous system, a
 shows the disk’s protection and the system extensions.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Boot-chain.html"><span>Previous</span>Boot chain</a><a class="next" rel="next" href="Disk-and-encryption.html"><span>Next</span>Disk and encryption</a></nav>
-      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Updates-and-rollback.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3c15453</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Updates-and-rollback.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

@@ -79,32 +79,53 @@ decide, and the wiki is wrong.</p>
 <h2 id="status">Status<a class="anchor" href="#status" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Pre-alpha, on x86_64:</p>
 <ul>
-<li>hideOS <strong>Minimal</strong> (a shell) and <strong>Workstation</strong> (the COSMIC desktop)
+<li>
+<p>hideOS <strong>Minimal</strong> (a shell) and <strong>Workstation</strong> (the COSMIC desktop)
 build from source with hideforge, and boot sealed from a disk that
-hideOS’s own installer wrote.</li>
-<li>The boot chain is UEFI, <a href="https://github.com/youhide/hideBoot">hideBoot</a>,
+hideOS’s own installer wrote.</p>
+</li>
+<li>
+<p>The boot chain is UEFI, <a href="https://github.com/youhide/hideBoot">hideBoot</a>,
 a signed UKI, hidestage, oxinit. Secure Boot is enforced with a
-development key.</li>
-<li>Updates are OCI images. A good update boots and is marked good; one that
+development key.</p>
+</li>
+<li>
+<p>Updates are OCI images. A good update boots and is marked good; one that
 cannot mount, panics or hangs is tried three times and then the previous
 system boots. A power cut after any of an update’s five steps leaves a
-system that boots.</li>
-<li>The root can be LUKS2-encrypted, opened in hidestage by passphrase,
-recovery key, or a key sealed to the TPM.</li>
-<li>Signed system extensions merge over <code>/usr</code> at boot.</li>
-<li>A recovery system on the ESP chooses what boots next or opens a shell;
-the installer can reinstall keeping <code>/home</code>.</li>
-<li>The Workstation has Flatpak with Flathub (its signed summary verified),
+system that boots.</p>
+</li>
+<li>
+<p>The root can be LUKS2-encrypted, opened in hidestage by passphrase,
+recovery key, or a key sealed to the TPM.</p>
+</li>
+<li>
+<p>Signed system extensions merge over <code>/usr</code> at boot.</p>
+</li>
+<li>
+<p>A recovery system on the ESP chooses what boots next or opens a shell;
+the installer can reinstall keeping <code>/home</code>.</p>
+</li>
+<li>
+<p>The Workstation has Flatpak with Flathub (its signed summary verified),
 the desktop portals, hideupd on the system bus, and a Settings → Updates
-page; its default theme is Dracula.</li>
-<li>The x86_64 images of both editions are public on
+page; its default theme is Dracula.</p>
+</li>
+<li>
+<p>The x86_64 images of both editions are public on
 <a href="https://ghcr.io/youhide/hideos">https://ghcr.io/youhide/hideos</a>, on the edge, beta and stable channels,
-and an installed hideOS updates from them.</li>
-<li>Secure Boot with hideOS’s own keys, enrolled by the installer;
-hidelogin, in place of elogind, for sessions, seats and power.</li>
+and an installed hideOS updates from them.</p>
+</li>
+<li>
+<p>Secure Boot with hideOS’s own keys, enrolled by the installer;
+hidelogin, in place of elogind, for sessions, seats and power.</p>
+</li>
+<li>
+<p>An installer of the Workstation for x86_64 virtual machines, to download:
+see <a href="Install-and-recover.html">Install and recover</a>.</p>
+</li>
 </ul>
-<p>Not yet: an installer to download — it is built from source, see
-<a href="Install-and-recover.html">Install and recover</a> — and aarch64 images. The milestones are H0 to H8 in
+<p>Not yet: a signature on what is downloaded, and aarch64 images. The milestones are H0 to H8 in
 <a href="https://github.com/youhide/hideOS/blob/main/ROADMAP.md">ROADMAP.md</a>.</p>
 <h2 id="pages">Pages<a class="anchor" href="#pages" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
@@ -131,7 +152,7 @@ same before it publishes. See <a href="https://github.com/youhide/hideOS/blob/ma
 conventions.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="next" rel="next" href="Install-and-recover.html"><span>Next</span>Install and recover</a></nav>
-      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Home.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3c15453</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Home.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

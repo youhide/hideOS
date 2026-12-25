@@ -45,8 +45,10 @@
 <li><a href="index.html">hideOS wiki</a></li>
 <li><a href="Install-and-recover.html" aria-current="page">Install and recover</a>
 <ul class="sections">
+<li><a href="#in-a-virtual-machine">In a virtual machine</a></li>
 <li><a href="#the-installer-medium">The installer medium</a></li>
 <li><a href="#the-installer">The installer</a></li>
+<li><a href="#from-the-program-that-runs-a-virtual-machine">From the program that runs a virtual machine</a></li>
 <li><a href="#beside-windows">Beside Windows</a></li>
 <li><a href="#first-boot-setup">First-boot setup</a></li>
 <li><a href="#reinstalling-keeping-home">Reinstalling, keeping /home</a></li>
@@ -74,6 +76,36 @@ and what is left when nothing on the disk starts. The design is
 <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#the-installer-medium">ARCHITECTURE.md, “The installer medium”</a>
 and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#recovery">“Recovery”</a>. All of it is exercised by
 <code>cargo xtask installer-test</code>; see <a href="Testing.html">Testing</a>.</p>
+<h2 id="in-a-virtual-machine">In a virtual machine<a class="anchor" href="#in-a-virtual-machine" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The Workstation’s installer is a download, from the edge channel:
+<a href="https://github.com/youhide/hideOS/releases/tag/installer-edge-132">installer-workstation-x86_64-vm.img.zst</a>.
+It wants x86_64, UEFI with Secure Boot off, 4 GiB of memory, and an empty
+disk of 32 GB or more <strong>before</strong> it on the virtio bus. With QEMU and OVMF,
+as Debian and Ubuntu install them:</p>
+<pre><code class="language-sh">zstd -d installer-workstation-x86_64-vm.img.zst
+qemu-img create -f qcow2 hideos.qcow2 64G
+cp /usr/share/OVMF/OVMF_VARS_4M.fd hideos.vars
+
+qemu-system-x86_64 -M q35 -accel kvm -cpu host -smp 4 -m 4G \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive if=pflash,format=raw,unit=1,file=hideos.vars \
+    -drive if=virtio,format=qcow2,file=hideos.qcow2 \
+    -drive if=virtio,format=raw,readonly=on,file=installer-workstation-x86_64-vm.img \
+    -vga none -device virtio-vga -device qemu-xhci -device usb-kbd -device usb-tablet \
+    -nic user,model=virtio-net-pci -serial none
+</code></pre>
+<p>Enter takes what it offers, and it turns the machine off when it is done.
+The same command without the installer’s line starts hideOS at its
+first-boot setup.</p>
+<ul>
+<li><code>-serial none</code> is there for a reason: the images published today give a
+root shell, with no password, to whoever has the machine’s serial port.</li>
+<li>Nothing signs the file yet. What is published beside it, the
+<a href="https://youhide.github.io/hideOS/installer/edge/workstation-x86_64.json">manifest</a>,
+has its sizes and SHA-256: that says the download is complete, not who
+made it.</li>
+<li>NVIDIA’s driver is not in it.</li>
+</ul>
 <h2 id="the-installer-medium">The installer medium<a class="anchor" href="#the-installer-medium" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">cargo xtask installer                        # Minimal
 cargo xtask installer --edition workstation
@@ -114,9 +146,17 @@ firmware that cannot be put in setup mode, may come later.</p>
 <p><a href="https://github.com/youhide/hideOS/blob/main/crates/hide/src/installer.rs">crates/hide/src/installer.rs</a>. On the
 console it asks:</p>
 <ol>
-<li>which disk, from a numbered list, and <code>erase</code> typed out to confirm;</li>
+<li>which disk, from a numbered list; Enter takes the only disk, or the only
+empty one;</li>
+<li><code>erase</code> typed out to confirm, or only Enter when the disk is empty;</li>
 <li>whether to encrypt it.</li>
 </ol>
+<p>A disk is empty when it has a GPT without partitions, or no GPT and nothing
+but zeros in its first and last MiB. An old partition table or a file system
+on the whole disk is “data of an unknown kind”, and takes the word.</p>
+<p>When it is done, or has failed, it waits for Enter and turns the machine
+off. The console is the screen on a machine without a serial port, whatever
+the kernel’s command line says.</p>
 <p>That is all for the Workstation, as for a Mac: the rest is the first
 start’s. The installer writes the disk, and an encrypted one gets a random
 setup key, kept on the ESP until setup replaces it — hidestage opens the
@@ -124,6 +164,19 @@ disk with it, asking nothing. Minimal, which has no screen to set itself up
 on, asks for a passphrase, twice, and the first account’s login name and
 password, and shows the recovery key once.</p>
 <p>It installs with the same code as <code>hide install</code> (the code <code>cargo xtask install</code> runs to make development disks). See <a href="Disk-and-encryption.html">Disk and encryption</a>.</p>
+<h2 id="from-the-program-that-runs-a-virtual-machine">From the program that runs a virtual machine<a class="anchor" href="#from-the-program-that-runs-a-virtual-machine" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>With a virtio serial port named <code>os.hide.Install1</code>, the installer takes the
+disk and whether to encrypt it from the program that made the machine, tells
+it how far it is and how it ended, and turns the machine off. The lines are
+in <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#installing-from-the-host">ARCHITECTURE.md, “Installing from the host”</a>.
+In QEMU:</p>
+<pre><code class="language-sh">-device virtio-serial-pci \
+-chardev socket,id=host,path=install.sock,server=on,wait=off \
+-device virtserialport,chardev=host,name=os.hide.Install1
+</code></pre>
+<p><code>cargo xtask installer --edition workstation --no-extensions</code> writes the
+medium for it, <code>installer-workstation-x86_64-vm.img</code>: the same images without
+NVIDIA’s driver.</p>
 <h2 id="beside-windows">Beside Windows<a class="anchor" href="#beside-windows" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>As Boot Camp Assistant does (ARCHITECTURE.md, “Beside Windows”). The
 installer lists each disk with what it holds — <code>Windows</code>, <code>Windows, BitLocker on</code>, <code>Windows data</code>, <code>hideOS</code>, <code>empty</code> — read from the partition
@@ -239,7 +292,7 @@ will start. It never counts its attempts and is never the default. See
 <a href="Boot-chain.html">Boot chain</a> and <a href="https://github.com/youhide/hideBoot">youhide/hideBoot</a>.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="index.html"><span>Previous</span>hideOS wiki</a><a class="next" rel="next" href="Building.html"><span>Next</span>Building</a></nav>
-      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Install-and-recover.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3c15453</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Install-and-recover.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

@@ -163,7 +163,9 @@ N+1 is handed to the guest as an oci-archive on a second disk. Then, each
 on a freshly installed disk:</p>
 <ul>
 <li>a good update: staged through hideupd (which refuses anyone but root),
-collecting an orphaned object, N+1 boots and is marked good, <code>hide rollback</code> goes back to N;</li>
+collecting an orphaned object, N+1 boots and is marked good, N, now the
+older one, is refused, <code>hide rollback</code> goes back to N, and N+1 is taken
+again when it is named;</li>
 <li>an N+1 whose image cannot be mounted, one that hangs, one whose kernel
 panics: each tried three times, then N boots by itself and N+1 is marked
 bad;</li>
@@ -180,6 +182,16 @@ announced again, that NetworkManager connects the wired port by itself, writes <
 resolve, that iwd answers on the bus, and that NetworkManager logs to
 oxlogd rather than the console. QEMU’s user network gives DHCP and DNS;
 resolving a name needs the host to be online. One install, one boot.</p>
+<h3 id="console-test"><code>console-test</code><a class="anchor" href="#console-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A machine without a serial port, which these images name as the console and
+most computers do not have: every write to it fails. Minimal boots so, with a
+screen and a keyboard and nothing else to read it by; a line typed on that
+keyboard makes a file and turns the machine off, and a second boot, with a
+serial port, finds the file. x86_64 only: QEMU’s aarch64 machine always has
+its port.</p>
+<p>Then the installer on the same machine, with an empty disk: it has to be
+there waiting after two minutes, and to turn the machine off when it is
+answered no.</p>
 <h3 id="power-test"><code>power-test</code><a class="anchor" href="#power-test" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Installs Minimal, checks the swap file is on and the kernel knows where to
 hibernate, suspends it and lets the clock wake it (<code>rtcwake</code>), then
@@ -205,7 +217,8 @@ and N+1’s extension from a small read-only registry of xtask’s own. On an
 installed N with the extension for N: plain <code>hide update</code> waits while the
 registry has no extension build for N+1; once it has, the update fetches
 the image and the build and commits; N+1 boots with its build merged; and
-after <code>hide rollback</code>, N boots with N’s. See <a href="Updates-and-rollback.html">Updates and rollback</a> and
+after <code>hide rollback</code>, N boots with N’s, and plain <code>hide update</code> does not
+take N+1 back. See <a href="Updates-and-rollback.html">Updates and rollback</a> and
 <a href="System-extensions.html">System extensions</a>.</p>
 <h3 id="nvidia-test"><code>nvidia-test</code><a class="anchor" href="#nvidia-test" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Builds the Workstation and the nvidia extension for it, and installs the
@@ -226,6 +239,13 @@ it, installs there; the disk boots from the firmware’s own entry for
 hideOS, first in its order; Windows’s partitions, their places and
 contents are as they were; and the hardware clock is read as local time.
 See <a href="Install-and-recover.html">Install and recover</a>.</p>
+<h3 id="host-install-test"><code>host-install-test</code><a class="anchor" href="#host-install-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Installs a Workstation as hideCore does, over the installer’s virtio port:
+the test is the host. A disk that is not there has to be refused; the empty
+one is installed on with nothing typed, the progress told, and the machine
+turned off by itself both times. Then the disk boots; and once more without a
+serial port, where the power button has to turn it off for good. A reset there
+resets, unlike in the other tests, where it would pass for a power off.</p>
 <h3 id="installer-test"><code>installer-test</code><a class="anchor" href="#installer-test" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Builds an installer medium and drives it as a person would: boots it beside
 an empty disk, answers its questions on the console, waits for it to
@@ -270,9 +290,14 @@ page’s call: the language, keyboard, time zone and account are taken; the
 account is an administrator with its home, keyboard, clock and subordinate
 IDs; the disk takes the passphrase and gives a recovery key, both open it
 and the setup key no longer does; setup finishes and answers no one after.
-The login screen lets the new account in, in its language, and the next
-boot asks for the passphrase and opens with it. Saves <code>setup-test.png</code>,
-<code>setup-test-greeter.png</code> and <code>setup-test-desktop.png</code>.</p>
+The power button turns the machine off while setup is on the screen, and
+waits while the disk’s keys are changed; a setup key left behind by a power
+cut at that moment is not asked about again, and goes when setup ends.
+The login screen lets the new account in, in its language and with its
+notifications in the panel, and the next boot asks for the passphrase and
+opens with it; the power button, pressed at the login screen, shuts the
+machine down. Saves <code>setup-test.png</code>, <code>setup-test-greeter.png</code> and
+<code>setup-test-desktop.png</code>.</p>
 <h2 id="pictures">Pictures<a class="anchor" href="#pictures" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Not tests, but real boots, and how the site’s and the READMEs’ pictures
 are made:</p>
@@ -288,7 +313,7 @@ menu. <code>--display</code> sets the screen QEMU announces through EDID.</li>
 </ul>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Building.html"><span>Previous</span>Building</a><a class="next" rel="next" href="Boot-chain.html"><span>Next</span>Boot chain</a></nav>
-      <p class="edit">Built from commit <code>3000788</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>3c15453</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 
