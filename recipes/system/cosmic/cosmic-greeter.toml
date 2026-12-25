@@ -15,6 +15,7 @@ run = ["glibc", "gcc", "wayland", "mesa", "libxkbcommon", "linux-pam", "libinput
 
 [build]
 vendor = "cargo"
+patches = ["opaque-no-blur.patch"]
 script = """
 export VERGEN_GIT_SHA="epoch-1.9.1"
 export VERGEN_GIT_COMMIT_DATE="$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d)"

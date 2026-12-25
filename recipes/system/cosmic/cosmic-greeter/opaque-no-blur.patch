@@ -1,0 +1,96 @@
+No blur behind an opaque card. The login and lock screens ask the compositor
+to blur what is under their card whatever the theme, and the card hides all of
+it unless the theme is frosted. They also send the wallpaper again with every
+blink of the password's cursor, so the compositor makes the blur again twice a
+second for as long as nobody is there: without a GPU, more than one processor
+at 1440x900, for nothing. A frame without it takes a seventh of the time.
+
+The blur is asked for when the theme makes the card translucent, and again
+when the theme changes.
+
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -87,6 +87,7 @@
+     PowerInfo(Option<(f64, bool, bool)>),
+     Prompt(String, bool, Option<String>),
+     SessionLockEvent(SessionLockEvent),
++    ThemeChanged,
+     Tick,
+     Tz(jiff::tz::TimeZone),
+     Rectangle(RectangleUpdate<(SurfaceId, bool)>),
+@@ -346,6 +347,9 @@
+                     return Task::done(cosmic::Action::App(on_session_lock_event(lock_event)));
+                 }
+             }
++            Message::ThemeChanged => {
++                return self.dropdown_blur_rects(self.include_menu);
++            }
+             Message::Tick => {
+                 self.time.tick();
+             }
+@@ -391,6 +395,12 @@
+     }
+ 
+     pub fn blur_rects(&mut self, id: SurfaceId) -> Task<M> {
++        // With an opaque card nobody sees the blur, and the compositor makes it
++        // again for each frame: the wallpaper under it is sent with every blink
++        // of the cursor.
++        if !self.core.frosted(cosmic::theme::active().cosmic()) {
++            return blur(id, None).discard();
++        }
+         if let Some(output) = self.subsurface_outputs.get(&id) {
+             if let Some(rect) = self.subsurface_rects.get(output) {
+                 let x = rect.x;
+--- a/src/greeter.rs
++++ b/src/greeter.rs
+@@ -1106,9 +1106,7 @@
+         }));
+         if let Some(theme) = &user_data.theme_opt {
+             self.accessibility.high_contrast = theme.is_high_contrast;
+-            tasks.push(cosmic::command::set_theme(cosmic::Theme::custom(Arc::new(
+-                theme.clone(),
+-            ))));
++            tasks.push(set_theme(cosmic::Theme::custom(Arc::new(theme.clone()))));
+         }
+ 
+         Task::batch(tasks)
+@@ -1398,7 +1396,7 @@
+                 }
+             }
+             Message::Reload(new) => {
+-                return cosmic::command::set_theme(new.clone());
++                return set_theme(new.clone());
+             }
+             Message::Session(selected_session) => {
+                 self.selected_session = selected_session;
+@@ -1956,6 +1954,13 @@
+     }
+ }
+ 
++/// Sets the theme, then has what depends on it done again.
++fn set_theme(theme: cosmic::Theme) -> Task<Message> {
++    cosmic::command::set_theme(theme).chain(Task::done(cosmic::Action::App(
++        common::Message::ThemeChanged.into(),
++    )))
++}
++
+ pub fn apply_hc_theme(
+     builder: cosmic_theme::ThemeBuilder,
+     enabled: bool,
+--- a/src/locker.rs
++++ b/src/locker.rs
+@@ -1212,6 +1212,14 @@
+         Task::none()
+     }
+ 
++    fn system_theme_update(
++        &mut self,
++        _keys: &[&'static str],
++        _new_theme: &cosmic::cosmic_theme::Theme,
++    ) -> Task<Self::Message> {
++        Task::done(cosmic::Action::App(common::Message::ThemeChanged.into()))
++    }
++
+     // Not used for layer surface window
+     fn view(&self) -> Element<'_, Self::Message> {
+         unimplemented!()
