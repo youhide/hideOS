@@ -574,7 +574,7 @@ hidelogin is the part hideOS uses, in hideOS's terms:
   elogind it has none. The session's processes are in a leaf of it and the
   manager in another, so that the controllers oxinit hands down reach the
   person's services, for their limits and for what hideCore runs;
-- shutdown goes to oxinit, as `hide poweroff` already does;
+- shutdown goes to oxinit, as `poweroff` already does;
 - sleep is the kernel's, and a hibernated system resumes from the swap
   file `hide swap` recorded at boot;
 - the power key is COSMIC's, which asks first, and turns the machine off while
