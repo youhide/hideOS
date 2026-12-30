@@ -132,6 +132,13 @@ emulation, for days. `cargo xtask image --arch aarch64` does it on any
 arm64 Linux host with the builder, and boots it in QEMU's `virt` machine
 with `--arch aarch64` on the same commands as below.
 
+Without such a machine, GitHub's own do it: Actions, **Build**, "Run
+workflow" ([build.yml](../../.github/workflows/build.yml)). It publishes each
+package as it is built and starts from what is published, so a run that hits
+the six-hour limit goes on in the next. `workstation` with every test passed
+leaves two artifacts: the installer for a virtual machine, packed, with its
+manifest; and the images. Those are what gets published, not a second build.
+
 ## A disk, and booting it
 
 ```sh

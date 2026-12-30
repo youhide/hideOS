@@ -1853,6 +1853,63 @@ fn session_stays(guest: &mut Guest) -> Result<(), String> {
     Err(format!("the session ended by itself; what it left:\n{out}"))
 }
 
+/// The screen saved to `png` once it stops changing: under emulation a
+/// desktop takes minutes to draw itself, and a picture of it half drawn
+/// looks like a fault in it. After three minutes, as it is. Whether the
+/// panel is there is the answer.
+fn settled_picture(
+    send: &mut dyn FnMut(&str) -> Result<(), String>,
+    png: &Path,
+) -> Result<bool, String> {
+    let dump = monitor_path("screen.ppm");
+    let started = Instant::now();
+    let mut last = Vec::new();
+    let mut calm = 0;
+    let mut panel = false;
+    while calm < 2 && started.elapsed() < Duration::from_secs(180) {
+        send(&format!("screendump {}", dump.display()))?;
+        thread::sleep(Duration::from_secs(5));
+        let now = fs::read(&dump).unwrap_or_default();
+        panel = has_panel(&now);
+        // A cursor blinks and the clock moves on: a little may change.
+        let changed = now.iter().zip(&last).filter(|(a, b)| a != b).count();
+        let same = now.len() == last.len() && changed <= now.len() / 500;
+        calm = if panel && same { calm + 1 } else { 0 };
+        last = now;
+    }
+    let _ = fs::remove_file(&dump);
+    let shot = monitor_path("screen.png");
+    send(&format!("screendump {} -f png", shot.display()))?;
+    thread::sleep(Duration::from_secs(3));
+    let _ = fs::rename(&shot, png).or_else(|_| fs::copy(&shot, png).map(|_| ()));
+    Ok(panel)
+}
+
+/// Whether a picture QEMU wrote, a binary PPM, has COSMIC's panel along its
+/// top: one colour nearly all the way across, above the panel's icons.
+fn has_panel(ppm: &[u8]) -> bool {
+    let mut header = ppm.splitn(4, |&b| b == b'\n');
+    if header.next() != Some(b"P6") {
+        return false;
+    }
+    let width = header
+        .next()
+        .and_then(|l| std::str::from_utf8(l).ok())
+        .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
+        .unwrap_or(0);
+    let _depth = header.next();
+    let row = width * 3;
+    let Some(line) = header
+        .next()
+        .and_then(|pixels| pixels.get(row * 4..row * 5))
+    else {
+        return false;
+    };
+    let pixels: Vec<&[u8]> = line.chunks(3).collect();
+    let middle = pixels.get(width / 2);
+    pixels.iter().filter(|&p| Some(p) == middle).count() * 10 > width * 8
+}
+
 /// A session on the Workstation desktop-test left, for looking at what a
 /// test cannot say: one boot, logged in, and commands taken from files as
 /// they appear, so that each question costs seconds rather than an install.
@@ -2133,15 +2190,16 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             ),
             Duration::from_secs(300),
         )?;
-        let shot = monitor_path("desktop-test.png");
-        send(&format!("screendump {} -f png", shot.display()))?;
-        thread::sleep(Duration::from_secs(3));
-        let png = dir.join("desktop-test.png");
-        let _ = fs::rename(&shot, &png).or_else(|_| fs::copy(&shot, &png).map(|_| ()));
         check(
             "an application started in the session stays up",
             out.contains("term-alive"),
             &out,
+        );
+        let drawn = settled_picture(&mut send, &dir.join("desktop-test.png"))?;
+        check(
+            "the desktop is drawn, with its panel along the top",
+            drawn,
+            "see desktop-test.png",
         );
 
         // The project's other two, which bring their own drawing with them
@@ -2163,11 +2221,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
                 ),
                 minute,
             )?;
-            let shot = monitor_path("desktop-app.png");
-            send(&format!("screendump {} -f png", shot.display()))?;
-            thread::sleep(Duration::from_secs(3));
-            let png = dir.join(format!("desktop-test-{name}.png"));
-            let _ = fs::rename(&shot, &png).or_else(|_| fs::copy(&shot, &png).map(|_| ()));
+            settled_picture(&mut send, &dir.join(format!("desktop-test-{name}.png")))?;
             check(
                 &format!("{name} opens in the session and stays up"),
                 out.contains("app-alive"),
@@ -2262,7 +2316,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             out.contains("Alpine") && out.contains("hello") && out.contains(DEV_USER),
             &out,
         );
-        println!("        screen: {}", png.display());
+        println!("        screen: {}", dir.join("desktop-test.png").display());
         println!("        {}", out.replace('\n', "\n        "));
 
         // hideCore, up since the login as a unit of the person's oxinit, and
@@ -2815,7 +2869,23 @@ fn setup_test(args: &[String]) -> Result<(), String> {
         let _ = monitor.write_all(b"mouse_move 640 400\n");
         thread::sleep(Duration::from_secs(1));
     }
-    let png = screen("setup-test-desktop.png")?;
+    let png = dir.join("setup-test-desktop.png");
+    let drawn = {
+        let mut monitor = UnixStream::connect(&socket).map_err(|e| format!("QEMU monitor: {e}"))?;
+        settled_picture(
+            &mut |line| {
+                monitor
+                    .write_all(format!("{line}\n").as_bytes())
+                    .map_err(|e| format!("QEMU monitor: {e}"))
+            },
+            &png,
+        )?
+    };
+    check(
+        "a first login gets its desktop, with the panel along the top",
+        drawn,
+        "see setup-test-desktop.png",
+    );
     check(
         "the login screen lets the new account in, in its language",
         out.contains("ada") && out.contains("LANG=pt_BR.UTF-8"),
@@ -6993,7 +7063,7 @@ fn run(command: &mut Command) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::hide_serial_port;
+    use super::{has_panel, hide_serial_port};
 
     /// A header, then `structure`, then two bytes of strings, in a buffer
     /// longer than that, as QEMU writes it.
@@ -7005,6 +7075,26 @@ mod tests {
         tree.extend_from_slice(b"s\0");
         tree.resize(4096, 0);
         tree
+    }
+
+    #[test]
+    fn a_panel_is_one_colour_across_the_top() {
+        let picture = |row: &dyn Fn(usize) -> [u8; 3]| {
+            let mut ppm = b"P6\n100 10\n255\n".to_vec();
+            for _ in 0..10 {
+                ppm.extend((0..100).flat_map(row));
+            }
+            ppm
+        };
+        // The pointer is over its corner.
+        assert!(has_panel(&picture(&|x| if x < 9 {
+            [255; 3]
+        } else {
+            [39; 3]
+        })));
+        assert!(!has_panel(&picture(&|x| [x as u8; 3])));
+        assert!(!has_panel(b""));
+        assert!(!has_panel(b"P6\n100 10\n255\nshort"));
     }
 
     #[test]

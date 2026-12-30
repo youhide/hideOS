@@ -73,26 +73,7 @@ mv "$part" "$directory/$name"
 echo "$directory/$name"
 [ "${HIDEOS_PACK:-yes}" != no ] || exit 0
 
-# Packed, with the manifest hideCore reads. The installer and the recovery
-# system are nearly the same bytes, 110 MB apart: --long=27 looks that far
-# back, and is as far as zstd unpacks without being told to.
 version=$(tar -xOf "$work/oci-$edition/blobs/sha256/$(sed 's/.*"layers":\[{[^}]*"digest":"sha256:\([0-9a-f]*\)".*/\1/' \
     "$work/oci-$edition/blobs/sha256/$(sed 's/.*"digest":"sha256:\([0-9a-f]*\)".*/\1/' "$work/oci-$edition/index.json")")" \
     -z --occurrence=1 usr/lib/os-release | sed -n 's/^IMAGE_VERSION="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
-zstd -q -f -"${HIDEOS_LEVEL:-19}" --long=27 -T0 -o "$directory/$name.zst" "$directory/$name"
-size() { stat -c %s "$1"; }
-sum() { sha256sum "$1" | cut -d' ' -f1; }
-cat > "$directory/${name%.img}.json" <<JSON
-{
-  "version": "$version",
-  "architecture": "x86_64",
-  "edition": "$edition",
-  "channel": "$channel",
-  "url": "$name.zst",
-  "packed": $(size "$directory/$name.zst"),
-  "packed_sha256": "$(sum "$directory/$name.zst")",
-  "size": $(size "$directory/$name"),
-  "sha256": "$(sum "$directory/$name")"
-}
-JSON
-cat "$directory/${name%.img}.json"
+"$root/tools/pack-installer.sh" "$directory/$name" "$edition" x86_64 "$version" "$channel"

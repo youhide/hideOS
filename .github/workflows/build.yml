@@ -189,6 +189,7 @@ jobs:
             try desktop-test desktop-test
             try host-install-test host-install-test
             try setup-test setup-test
+            try installer-test installer-test --edition workstation
           else
             try boot-from-memory boot --test
             try install install
@@ -215,6 +216,46 @@ jobs:
             target/images/**/*.png
           retention-days: 14
           if-no-files-found: ignore
+
+      # What a whole round of tests passed, kept so that it is what gets
+      # published, bit for bit: the medium host-install-test installed from,
+      # and the images. Publishing is done by a person, from these.
+      - name: Pack what was tested
+        id: pack
+        if: inputs.what == 'workstation' && inputs.tests == ''
+        env:
+          ARCH: ${{ inputs.arch }}
+        run: |
+          mkdir -p target/out/images
+          sudo chown -R "$USER" target/images
+          mv "target/images/installer-workstation-$ARCH-vm.img" target/out/
+          tools/pack-installer.sh "target/out/installer-workstation-$ARCH-vm.img" \
+            workstation "$ARCH" "$(git rev-list --count HEAD)" edge
+          rm "target/out/installer-workstation-$ARCH-vm.img"
+          for edition in minimal workstation; do
+            mkdir "target/out/images/$edition-$ARCH"
+            mv "target/images/$edition-$ARCH/image.oci.tar" \
+              "target/images/$edition-$ARCH/image.digest" "target/out/images/$edition-$ARCH/"
+          done
+          ls -lR target/out
+
+      - name: Keep the installer
+        if: steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-workstation-${{ inputs.arch }}
+          path: target/out/installer-*
+          retention-days: 30
+          compression-level: 0
+
+      - name: Keep the images
+        if: steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: images-${{ inputs.arch }}
+          path: target/out/images
+          retention-days: 30
+          compression-level: 0
 
       - name: Sign out
         if: always()
