@@ -440,17 +440,20 @@ fn write_payload(
 
     // The screen last: it becomes /dev/console, where hidestage asks for
     // the disk's passphrase and oxinit puts the login shell. The kernel
-    // writes to the serial port too. Test images append the serial console
+    // writes its errors to the others too: the serial port, and a virtual
+    // machine's virtio console, which is all that one without a serial
+    // port, as on Apple's hypervisor, has to be read by when it does not
+    // get to its screen. Test images append the serial console
     // with --cmdline, which makes it the last, so the tests can read.
     let (stub_name, console, boot_efi) = match parts.arch {
         hideforge_recipe::Arch::X86_64 => (
             "linuxx64.efi.stub",
-            "console=ttyS0 console=tty0",
+            "console=ttyS0 console=hvc0 console=tty0",
             "BOOTX64.EFI",
         ),
         hideforge_recipe::Arch::Aarch64 => (
             "linuxaa64.efi.stub",
-            "console=ttyAMA0 console=tty0",
+            "console=ttyAMA0 console=hvc0 console=tty0",
             "BOOTAA64.EFI",
         ),
     };

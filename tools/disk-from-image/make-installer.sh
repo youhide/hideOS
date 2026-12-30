@@ -39,7 +39,7 @@ for role in installer recovery; do
     ukify build --linux="$work/vmlinuz" --initrd="$stage/root.cpio.zst" \
         --stub=/usr/lib/systemd/boot/efi/linuxx64.efi.stub \
         --os-release="@$stage/root/usr/lib/os-release" \
-        --cmdline="console=ttyS0 console=tty0 rdinit=/usr/bin/hide panic=10 -- $role" \
+        --cmdline="console=ttyS0 console=hvc0 console=tty0 rdinit=/usr/bin/hide panic=10 -- $role" \
         --output="$stage/$role.efi" > /dev/null
 done
 rm -rf "$stage/root" "$stage/root.cpio.zst"

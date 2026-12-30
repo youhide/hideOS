@@ -87,13 +87,15 @@ Because the file is signed, its command line is too, and the command line
 carries the image digest:
 
 ```text
-console=ttyS0 console=tty0 hideos.image=sha256:<64 hex digits> panic=10
+console=ttyS0 console=hvc0 console=tty0 hideos.image=sha256:<64 hex digits> panic=10
 ```
 
 - `hideos.image=` is the fs-verity digest of the system's EROFS image: the
   seal.
 - `panic=10` turns a kernel panic into a reboot, which the boot manager
   counts as a failed attempt.
+- `console=hvc0` is a virtual machine's virtio console. The kernel writes
+  its errors and a panic there, for a machine without a serial port.
 - `console=tty0` last makes the screen `/dev/console`. Images built by
   `cargo xtask` append `console=ttyS0` for the tests; see
   [[Development notes#the-screen-is-the-console-tests-append-the-serial-port]].
