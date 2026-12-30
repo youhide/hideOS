@@ -17,12 +17,16 @@ use crate::daemon::{SeatClient, Shared, lock};
 /// Where libseat looks, as seatd's own default.
 pub const SOCKET: &str = "/run/seatd.sock";
 
-pub async fn serve(shared: Shared) -> Result<()> {
+pub fn listen() -> Result<UnixListener> {
     let _ = fs::remove_file(SOCKET);
     let listener = UnixListener::bind(SOCKET).with_context(|| format!("binding {SOCKET}"))?;
     // Anyone may connect; the seat goes only to the session on the VT
     // shown, which `Daemon::client_may_take` checks.
     fs::set_permissions(SOCKET, fs::Permissions::from_mode(0o666))?;
+    Ok(listener)
+}
+
+pub async fn serve(listener: UnixListener, shared: Shared) -> Result<()> {
     loop {
         let (stream, _) = listener.accept().await?;
         let shared = shared.clone();

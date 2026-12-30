@@ -16,11 +16,15 @@ use crate::login1;
 
 pub const SOCKET: &str = "/run/hidelogin/pam.sock";
 
-pub async fn serve(shared: Shared) -> Result<()> {
+pub fn listen() -> Result<UnixListener> {
     fs::create_dir_all("/run/hidelogin")?;
     let _ = fs::remove_file(SOCKET);
     let listener = UnixListener::bind(SOCKET).with_context(|| format!("binding {SOCKET}"))?;
     fs::set_permissions(SOCKET, fs::Permissions::from_mode(0o600))?;
+    Ok(listener)
+}
+
+pub async fn serve(listener: UnixListener, shared: Shared) -> Result<()> {
     loop {
         let (stream, _) = listener.accept().await?;
         let shared = shared.clone();

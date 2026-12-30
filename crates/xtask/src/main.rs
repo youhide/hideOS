@@ -2198,6 +2198,13 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             out.contains("term-alive"),
             &out,
         );
+        // greetd's words when its compositor found no seat, as it did when
+        // hidelogin was still starting.
+        check(
+            "the login screen came up at the first try",
+            !guest.output().contains("greeter exited without creating"),
+            "greetd was started again; see the console's log",
+        );
         let drawn = settled_picture(&mut send, &dir.join("desktop-test.png"))?;
         check(
             "the desktop is drawn, with its panel along the top",

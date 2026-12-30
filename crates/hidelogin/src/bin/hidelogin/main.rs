@@ -104,9 +104,12 @@ async fn run() -> anyhow::Result<()> {
 
     let shared = Arc::new(Mutex::new(daemon::Daemon::new(config)));
     daemon::lock(&shared).write_state();
+    let pam = pam_server::listen().context("PAM's socket")?;
+    let seat = seatd_server::listen().context("seatd's socket")?;
     login1::serve(shared.clone())
         .await
         .context("on the system bus")?;
+    ready().context("telling oxinit")?;
     println!("hidelogin: serving");
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
@@ -114,10 +117,23 @@ async fn run() -> anyhow::Result<()> {
             shutdown::end_sessions().await;
             Ok(())
         }
-        r = pam_server::serve(shared.clone()) => r.context("PAM's socket"),
-        r = seatd_server::serve(shared.clone()) => r.context("seatd's socket"),
+        r = pam_server::serve(pam, shared.clone()) => r.context("PAM's socket"),
+        r = seatd_server::serve(seat, shared.clone()) => r.context("seatd's socket"),
         r = vt::signals(shared.clone()) => r.context("VT signals"),
         r = vt::follow(shared.clone()) => r.context("the VT shown"),
         r = buttons::serve(shared.clone()) => r.context("the lid and the power key"),
     }
+}
+
+/// Tells oxinit that greetd may start (`type = "notify"`). The login screen's
+/// compositor tries the seat's socket once and gives up without it, and
+/// greetd with it.
+#[cfg(target_os = "linux")]
+fn ready() -> std::io::Result<()> {
+    // Not under oxinit, as when it is tried by hand: nobody to tell.
+    let Some(socket) = std::env::var_os("NOTIFY_SOCKET") else {
+        return Ok(());
+    };
+    std::os::unix::net::UnixDatagram::unbound()?.send_to(b"READY=1", socket)?;
+    Ok(())
 }

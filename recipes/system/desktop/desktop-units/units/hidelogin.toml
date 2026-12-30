@@ -8,7 +8,10 @@ requires    = ["dbus", "oxlogd"]
 wants       = ["polkit"]
 after       = ["dbus", "oxlogd", "udev-settle"]
 
+# Ready once its sockets and its name on the bus are there: greetd is started
+# then, and its compositor asks for the seat only once.
 [service]
+type    = "notify"
 exec    = "/usr/libexec/hidelogin"
 restart = "on-failure"
 output  = "log"
