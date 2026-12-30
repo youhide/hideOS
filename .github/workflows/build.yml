@@ -170,7 +170,7 @@ jobs:
             name=$1; shift
             started=$SECONDS
             echo "::group::$name"
-            if timeout 60m cargo xtask "$@" --arch "$ARCH" 2>&1 | tee "target/logs/test-$name.log"; then
+            if timeout 150m cargo xtask "$@" --arch "$ARCH" 2>&1 | tee "target/logs/test-$name.log"; then
               result=ok
             else
               result=FAILED; failed="$failed $name"

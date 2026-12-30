@@ -169,7 +169,9 @@ seals the key to the TPM; the second boots without asking; with Secure Boot
 turned on, PCR 7 changes, the TPM refuses, it asks, and the passphrase
 still opens it; with no TPM, it asks. **Needs `swtpm` on PATH** (`brew
 install swtpm`), which runs on the host and gives QEMU its TPM. One
-install, four boots; on a Mac the three with a TPM run emulated. ROADMAP H4 records whether the TPM path has been run.
+install, four boots; on a Mac the three with a TPM run emulated. On
+aarch64, the boot with Secure Boot is left out: there is no such firmware
+here yet. ROADMAP H4 records whether the TPM path has been run.
 
 ### `sysext-test`
 
