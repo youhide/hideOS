@@ -147,8 +147,10 @@ A machine without a serial port, which these images name as the console and
 most computers do not have: every write to it fails. Minimal boots so, with a
 screen and a keyboard and nothing else to read it by; a line typed on that
 keyboard makes a file and turns the machine off, and a second boot, with a
-serial port, finds the file. x86_64 only: QEMU's aarch64 machine always has
-its port.
+serial port, finds the file. In the file is what the kernel writes to: the
+screen, and the virtio console, the only other thing Apple's hypervisor gives
+a virtual machine. QEMU's aarch64 machine always has its port, so there the
+guest gets a description of the machine that does not name it.
 
 Then the installer on the same machine, with an empty disk: it has to be
 there waiting after two minutes, and to turn the machine off when it is

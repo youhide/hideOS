@@ -25,6 +25,10 @@ on:
         type: choice
         options: [toolchain, minimal, workstation]
         default: toolchain
+      tests:
+        description: Only these tests, by name; empty for all of them
+        type: string
+        default: ""
 
 # One at a time of a kind: two would build the same packages.
 concurrency:
@@ -155,6 +159,7 @@ jobs:
         env:
           ARCH: ${{ inputs.arch }}
           WHAT: ${{ inputs.what }}
+          ONLY: ${{ inputs.tests }}
           HIDEFORGE_REMOTE_PUSH: "1"
           REGISTRY_AUTH_FILE: /src/target/.ghcr-auth.json
         run: |
@@ -168,6 +173,7 @@ jobs:
           failed=
           try() {
             name=$1; shift
+            case " ${ONLY:-$name} " in *" $name "*) ;; *) return 0 ;; esac
             started=$SECONDS
             echo "::group::$name"
             if timeout 150m cargo xtask "$@" --arch "$ARCH" 2>&1 | tee "target/logs/test-$name.log"; then
@@ -187,6 +193,7 @@ jobs:
             try boot-from-memory boot --test
             try install install
             try boot-from-disk boot --disk --test
+            try console-test console-test
             try net-test net-test
             try installer-test installer-test
             try sysext-test sysext-test

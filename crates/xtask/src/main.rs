@@ -119,7 +119,7 @@ fn usage() -> &'static str {
                                   step of an update
     net-test [--arch ARCH]        install Minimal and check that its network
                                   comes up: DHCP, DNS, iwd, logs
-    console-test                  boot Minimal on a machine without the serial
+    console-test [--arch ARCH]    boot Minimal on a machine without the serial
                                   port its command line names: the screen has
                                   to be the console
     power-test [--arch ARCH]      install Minimal, suspend it and wake it,
@@ -2845,9 +2845,6 @@ fn console_test(args: &[String]) -> Result<(), String> {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     let arch = find_arch(args)?;
-    if arch.name != "x86_64" {
-        return Err("x86_64 only: QEMU's aarch64 machine always has its serial port".to_owned());
-    }
     let dir = image_dir(MINIMAL, arch)?;
     build_image(arch, MINIMAL, image_version()?, "", None)?;
     let disk = dir.join("console-test.raw");
@@ -2858,9 +2855,10 @@ fn console_test(args: &[String]) -> Result<(), String> {
     let mut command = disk_qemu(arch, MINIMAL, &dir, false)?;
     command
         .arg("-drive")
-        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
-        .args(["-vga", "none", "-device", "virtio-vga"])
-        .args(["-display", "none", "-serial", "none", "-monitor"])
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()));
+    without_serial_port(arch, &mut command, &dir)?;
+    command
+        .arg("-monitor")
         .arg(format!("unix:{},server,nowait", socket.display()))
         .stdin(Stdio::null());
     println!("boot 1: no serial port, typing on the screen's console");
@@ -2880,7 +2878,7 @@ fn console_test(args: &[String]) -> Result<(), String> {
         let Ok(mut monitor) = UnixStream::connect(&socket) else {
             continue;
         };
-        for c in "touch /var/by-keyboard && sync && poweroff".chars() {
+        for c in "cat /proc/consoles > /var/by-keyboard && sync && poweroff".chars() {
             let _ = monitor.write_all(format!("sendkey {}\n", qcode(c)?).as_bytes());
             thread::sleep(Duration::from_millis(150));
         }
@@ -2900,7 +2898,7 @@ fn console_test(args: &[String]) -> Result<(), String> {
     }
     guest.shell()?;
     let out = guest.run(
-        "ls /var/by-keyboard; print status=$?",
+        "cat /var/by-keyboard; print status=$?",
         Duration::from_secs(60),
     )?;
     if !out.contains("status=0") {
@@ -2912,7 +2910,112 @@ fn console_test(args: &[String]) -> Result<(), String> {
         });
     }
     println!("  ok    without a serial port it boots, and the screen is the console");
+    // `C` marks the one that is /dev/console.
+    let consoles: Vec<&str> = out
+        .lines()
+        .filter(|l| l.contains("tty") || l.contains("hvc"))
+        .collect();
+    if !consoles.iter().any(|l| l.starts_with("hvc0")) {
+        return Err(format!(
+            "the kernel does not write to the virtio console: {consoles:?}"
+        ));
+    }
+    println!("  ok    the kernel writes to the virtio console too");
+    // On x86 the driver takes the port's name whether or not there is one.
+    if arch.name == "aarch64" && consoles.iter().any(|l| l.starts_with(arch.console)) {
+        return Err(format!(
+            "the machine had a serial port, so this proved nothing: {consoles:?}"
+        ));
+    }
     installer_console_test(arch, args)
+}
+
+/// The machine of `command`, complete but for its monitor, as one without a
+/// serial port: a screen, a keyboard, and the virtio console, which is all
+/// that Apple's hypervisor gives a virtual machine.
+///
+/// QEMU's aarch64 machine has its port even with `-serial none`: a real one,
+/// with nothing behind it. What the guest knows of the machine's own devices
+/// is what QEMU describes to it, so it gets that description with the port
+/// under a name that no driver knows. Without ACPI, whose tables would name
+/// the port again.
+fn without_serial_port(arch: Arch, command: &mut Command, dir: &Path) -> Result<(), String> {
+    let log = dir.join("console-test-hvc0.log");
+    let screen = match arch.name {
+        "aarch64" => "virtio-gpu-pci",
+        _ => "virtio-vga",
+    };
+    command
+        .args(["-vga", "none", "-device", screen])
+        .args(["-display", "none", "-serial", "none"])
+        .args(["-device", "virtio-serial-pci", "-chardev"])
+        .arg(format!("file,id=virtcon,path={}", log.display()))
+        .args(["-device", "virtconsole,chardev=virtcon"]);
+    if arch.name != "aarch64" {
+        return Ok(());
+    }
+    command
+        .args(["-device", "qemu-xhci", "-device", "usb-kbd"])
+        .args(["-machine", "acpi=off"]);
+    let description = dir.join("no-serial-port.dtb");
+    let failed = |e: std::io::Error| format!("{}: {e}", description.display());
+    let status = Command::new(arch.qemu)
+        .args(command.get_args())
+        .arg("-machine")
+        .arg(format!("dumpdtb={}", description.display()))
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| format!("could not start {}: {e}", arch.qemu))?;
+    if !status.success() {
+        return Err(format!("QEMU did not describe its machine: {status}"));
+    }
+    let described = fs::read(&description).map_err(failed)?;
+    fs::write(&description, hide_serial_port(&described)?).map_err(failed)?;
+    command.arg("-dtb").arg(&description);
+    Ok(())
+}
+
+/// A device tree whose serial port no driver knows, and as long as what is
+/// in it: QEMU writes out the megabyte it has for one, and with one so long
+/// given back to it there is no room for what it adds.
+fn hide_serial_port(tree: &[u8]) -> Result<Vec<u8>, String> {
+    const PORT: &[u8] = b"arm,pl011\0arm,primecell\0";
+    const HIDDEN: &[u8] = b"off,pl011\0off,primecell\0";
+    const MAGIC: u32 = 0xd00d_feed;
+    let field = |at: usize| -> Option<u32> {
+        let bytes = tree.get(at..at + 4)?;
+        Some(u32::from_be_bytes(bytes.try_into().ok()?))
+    };
+    // Where the structure and the strings start, and how long each is.
+    let ends = || {
+        Some((
+            field(8)?.checked_add(field(36)?)?,
+            field(12)?.checked_add(field(32)?)?,
+        ))
+    };
+    let (structure, strings) = match (field(0), ends()) {
+        (Some(MAGIC), Some(ends)) => ends,
+        _ => return Err("QEMU's description of the machine is no device tree".to_owned()),
+    };
+    let end = structure.max(strings);
+    let mut tree = tree
+        .get(..end as usize)
+        .ok_or("QEMU's device tree is cut short")?
+        .to_vec();
+    tree[4..8].copy_from_slice(&end.to_be_bytes());
+    let ports: Vec<usize> = tree
+        .windows(PORT.len())
+        .enumerate()
+        .filter(|(_, bytes)| *bytes == PORT)
+        .map(|(at, _)| at)
+        .collect();
+    if ports.is_empty() {
+        return Err("QEMU's device tree has no serial port to hide".to_owned());
+    }
+    for at in ports {
+        tree[at..at + HIDDEN.len()].copy_from_slice(HIDDEN);
+    }
+    Ok(tree)
 }
 
 /// The installer on a machine without a serial port, an empty disk and a
@@ -2941,9 +3044,10 @@ fn installer_console_test(arch: Arch, args: &[String]) -> Result<(), String> {
         .arg(format!(
             "if=virtio,format=raw,readonly=on,file={}",
             medium.display()
-        ))
-        .args(["-vga", "none", "-device", "virtio-vga"])
-        .args(["-display", "none", "-serial", "none", "-monitor"])
+        ));
+    without_serial_port(arch, &mut command, &dir)?;
+    command
+        .arg("-monitor")
         .arg(format!("unix:{},server,nowait", socket.display()))
         .stdin(Stdio::null());
     println!("boot 3: the installer, with no serial port");

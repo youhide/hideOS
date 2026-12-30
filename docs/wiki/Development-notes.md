@@ -85,7 +85,7 @@ Every UKI hideforge makes ends its command line with `console=tty0`, so
 asks its questions and Minimal's shell runs — is the screen. The kernel
 writes its errors to the serial port and to a virtio console, `hvc0`, too;
 what hidestage and oxinit say is on `/dev/console` alone. Test builds (everything `cargo xtask`
-builds) append `console=ttyS0`, which makes the serial port the console, so
+builds) append `console=ttyS0`, or `ttyAMA0` on aarch64, which makes the serial port the console, so
 the tests can read and type on it.
 
 ## The dbus launch helper is `4755`

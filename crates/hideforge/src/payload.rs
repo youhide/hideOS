@@ -366,6 +366,13 @@ pub fn from_image(
     }
     fs::rename(stage.join("boot"), stage.join("esp"))?;
 
+    let arch = layout_arch(&layout, &manifest)?;
+    // As `add_uki` names it.
+    let serial = match arch {
+        Arch::ARM64 => "console=ttyAMA0",
+        _ => "console=ttyS0",
+    };
+
     // The digest the image regenerates to has to be the one its UKI boots,
     // or the disk would install and not start.
     let linux = stage.join("esp/EFI/Linux");
@@ -374,7 +381,7 @@ pub fn from_image(
         let path = entry?.path();
         let mut uki = fs::read(&path)?;
         if let Some(console) = console {
-            set_console(&mut uki, console)?;
+            set_console(&mut uki, serial, console)?;
             fs::write(&path, &uki)?;
         }
         let cmdline = composefs_boot::uki::get_cmdline(&uki)
@@ -389,7 +396,7 @@ pub fn from_image(
         "the image is sha256:{digest}, but its UKI boots {booted:?}"
     );
     fs::write(stage.join("image.digest"), format!("sha256:{digest}\n"))?;
-    let default = match layout_arch(&layout, &manifest)? {
+    let default = match arch {
         Arch::ARM64 => "BOOTAA64.EFI",
         _ => "BOOTX64.EFI",
     };
@@ -412,12 +419,11 @@ pub fn from_image(
 /// console /dev/console. Not an addon file on the ESP, which would leave the
 /// UKI as it was: hideBoot starts it from memory, and systemd-stub then
 /// knows of no ESP to look for one on.
-fn set_console(uki: &mut [u8], console: &str) -> Result<()> {
-    const SERIAL: &str = "console=ttyS0";
+fn set_console(uki: &mut [u8], serial: &str, console: &str) -> Result<()> {
     let old = composefs_boot::uki::get_cmdline(uki)
         .map_err(|e| anyhow!("reading the UKI's command line: {e}"))?
         .to_owned();
-    let new = with_console(&old, SERIAL, console)?;
+    let new = with_console(&old, serial, console)?;
     let at = uki
         .windows(old.len())
         .position(|bytes| bytes == old.as_bytes())
@@ -570,6 +576,11 @@ mod tests {
         assert_eq!(
             new.trim_end(),
             "console=hvc0  console=hvc0 console=tty0 panic=10 console=hvc0"
+        );
+        let old = "console=ttyAMA0 console=hvc0 console=tty0 panic=10 console=ttyAMA0";
+        assert_eq!(
+            with_console(old, "console=ttyAMA0", "tty0").unwrap(),
+            "console=hvc0    console=hvc0 console=tty0 panic=10 console=tty0   "
         );
         assert!(with_console(SERIAL, SERIAL, "ttyAMA0").is_err());
         assert!(with_console(SERIAL, SERIAL, "a b").is_err());
