@@ -6946,6 +6946,39 @@ fn run(command: &mut Command) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::hide_serial_port;
+
+    /// A header, then `structure`, then two bytes of strings, in a buffer
+    /// longer than that, as QEMU writes it.
+    fn tree(structure: &[u8]) -> Vec<u8> {
+        let (at, len) = (40, structure.len() as u32);
+        let header = [0xd00d_feed, 4096, at, at + len, 0, 17, 16, 0, 2, len];
+        let mut tree: Vec<u8> = header.iter().flat_map(|n: &u32| n.to_be_bytes()).collect();
+        tree.extend_from_slice(structure);
+        tree.extend_from_slice(b"s\0");
+        tree.resize(4096, 0);
+        tree
+    }
+
+    #[test]
+    fn the_serial_port_is_hidden_and_the_rest_kept() {
+        let hidden = hide_serial_port(&tree(
+            b"arm,pl031\0arm,primecell\0arm,pl011\0arm,primecell\0",
+        ))
+        .unwrap();
+        assert_eq!(hidden[4..8], (hidden.len() as u32).to_be_bytes());
+        assert_eq!(
+            &hidden[40..],
+            b"arm,pl031\0arm,primecell\0off,pl011\0off,primecell\0s\0"
+        );
+    }
+
+    #[test]
+    fn what_has_no_port_to_hide_is_refused() {
+        assert!(hide_serial_port(&tree(b"arm,pl031\0arm,primecell\0")).is_err());
+        assert!(hide_serial_port(b"not a device tree").is_err());
+    }
+
     #[test]
     fn a_manifest_names_its_config_and_system() {
         let manifest = r#"{"schemaVersion":2,"config":{"mediaType":"x","digest":"sha256:c0","size":1},
