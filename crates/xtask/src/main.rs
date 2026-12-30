@@ -1834,6 +1834,25 @@ fn log_in(guest: &mut Guest, socket: &Path) -> Result<(), String> {
     Err("the greeter never let the person in".to_owned())
 }
 
+/// That the session `log_in` saw begin is still there a little later, or
+/// what it left behind: its own log, and what the kernel saw die. Without a
+/// session every check after this fails, and none says why.
+fn session_stays(guest: &mut Guest) -> Result<(), String> {
+    let out = guest.run(
+        &format!(
+            "setopt nonomatch; sleep 25; \
+             for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && print panel-up; done 2>/dev/null; \
+             ls /run/user/1000/; dmesg | tail -n 40; tail -n 5 /var/log/oxinit/greetd.log; \
+             tail -n 80 /home/{DEV_USER}/.local/state/cosmic-session.log"
+        ),
+        Duration::from_secs(90),
+    )?;
+    if out.contains("panel-up") {
+        return Ok(());
+    }
+    Err(format!("the session ended by itself; what it left:\n{out}"))
+}
+
 /// A session on the Workstation desktop-test left, for looking at what a
 /// test cannot say: one boot, logged in, and commands taken from files as
 /// they appear, so that each question costs seconds rather than an install.
@@ -2084,7 +2103,11 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     {
         use std::io::Write;
         use std::os::unix::net::UnixStream;
+        // The kernel says which program died of what, and where: on arm64
+        // only when asked.
+        guest.run("print 1 > /proc/sys/debug/exception-trace", minute)?;
         log_in(&mut guest, &socket)?;
+        session_stays(&mut guest)?;
         let mut monitor = UnixStream::connect(&socket).map_err(|e| format!("QEMU monitor: {e}"))?;
         let mut send = |line: &str| -> Result<(), String> {
             monitor
@@ -2401,12 +2424,40 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     );
     drop(guest);
 
-    // Suspend, in a boot of its own and last: after QEMU's S3 resume the
-    // kernel's virtio-gpu commits stall, and a session ending after one
-    // hangs in the console's return to text mode, so the power-off checks
-    // above come first. The machine is then stopped, not shut down.
-    let _ = fs::remove_file(&socket);
-    let mut command = disk_qemu(arch, edition, &dir, false)?;
+    // Its clock is the firmware's, which has no alarm to wake a machine by.
+    if arch.name == "aarch64" {
+        println!("  --    suspend: not tried, nothing would wake QEMU's aarch64 machine");
+    } else {
+        suspend_check(arch, edition, &dir, &disk, &socket, &mut check)?;
+    }
+    // Kept when something failed, or when asked to, for
+    // `cargo xtask desktop-shell`.
+    if failures.is_empty() && !args.iter().any(|a| a == "--keep") {
+        let _ = fs::remove_file(&disk);
+    }
+
+    if failures.is_empty() {
+        println!("{}: the Workstation has what it adds", arch.name);
+        Ok(())
+    } else {
+        Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
+    }
+}
+
+/// Suspend, in a boot of its own and last: after QEMU's S3 resume the
+/// kernel's virtio-gpu commits stall, and a session ending after one
+/// hangs in the console's return to text mode, so the power-off checks
+/// come first. The machine is then stopped, not shut down.
+fn suspend_check(
+    arch: Arch,
+    edition: Edition,
+    dir: &Path,
+    disk: &Path,
+    socket: &Path,
+    check: &mut dyn FnMut(&str, bool, &str),
+) -> Result<(), String> {
+    let _ = fs::remove_file(socket);
+    let mut command = disk_qemu(arch, edition, dir, false)?;
     command
         .arg("-drive")
         .arg(format!("if=virtio,format=raw,file={}", disk.display()))
@@ -2421,7 +2472,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         return Err(format!("the disk did not boot again:\n{}", guest.output()));
     }
     guest.shell()?;
-    log_in(&mut guest, &socket)?;
+    log_in(&mut guest, socket)?;
     // Suspend as COSMIC's idle suspend and its Suspend action ask it —
     // the command hideOS's system actions name — and as the launcher's
     // script does, with the clock set to wake the machine. Not in the
@@ -2441,19 +2492,8 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         &out,
     );
     drop(guest);
-    let _ = fs::remove_file(&socket);
-    // Kept when something failed, or when asked to, for
-    // `cargo xtask desktop-shell`.
-    if failures.is_empty() && !args.iter().any(|a| a == "--keep") {
-        let _ = fs::remove_file(&disk);
-    }
-
-    if failures.is_empty() {
-        println!("{}: the Workstation has what it adds", arch.name);
-        Ok(())
-    } else {
-        Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
-    }
+    let _ = fs::remove_file(socket);
+    Ok(())
 }
 
 /// First-boot setup, as a Workstation from the installer meets it: an

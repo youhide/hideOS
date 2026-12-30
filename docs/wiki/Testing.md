@@ -257,7 +257,9 @@ click; the power button asks rather than powering off, and the machine powers of
 minute, with the session up. A second boot logs in again and checks that
 COSMIC's Suspend action suspends and the clock wakes the machine — last,
 because after QEMU's S3 resume virtio-gpu's commits stall and a session
-can no longer end cleanly. The first Workstation build is most of a day; see
+can no longer end cleanly. Not on aarch64: nothing would wake QEMU's machine
+there. A session that ends by itself ends the test too, with the session's
+own log. The first Workstation build is most of a day; see
 [[Building]].
 
 With `--keep` its disk stays for `cargo xtask desktop-shell`, which logs in
