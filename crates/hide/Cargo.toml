@@ -33,7 +33,7 @@ composefs = "0.9.3"
 # their boot image; see crates/hideforge/src/payload.rs.
 composefs-oci = { version = "0.9.3", default-features = false, features = ["boot"] }
 composefs-boot = "0.9.3"
-tokio = { version = "1", features = ["rt", "process", "io-util", "macros", "sync"] }
+tokio = { version = "1", features = ["rt", "process", "io-util", "macros", "sync", "time"] }
 # os.hide.Update1, the D-Bus face of updates: see daemon.rs.
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 futures-util = { version = "0.3", default-features = false }
