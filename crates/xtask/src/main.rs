@@ -1886,28 +1886,32 @@ fn settled_picture(
 }
 
 /// Whether a picture QEMU wrote, a binary PPM, has COSMIC's panel along its
-/// top: one colour nearly all the way across, above the panel's icons.
+/// top: one colour nearly all the way across, above the panel's icons, and
+/// another halfway down. A compositor with nothing to show yet is one
+/// colour all over.
 fn has_panel(ppm: &[u8]) -> bool {
     let mut header = ppm.splitn(4, |&b| b == b'\n');
     if header.next() != Some(b"P6") {
         return false;
     }
-    let width = header
+    let mut size = header
         .next()
         .and_then(|l| std::str::from_utf8(l).ok())
-        .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
-        .unwrap_or(0);
+        .unwrap_or_default()
+        .split(' ')
+        .map(|n| n.parse::<usize>().unwrap_or(0));
+    let (width, height) = (size.next().unwrap_or(0), size.next().unwrap_or(0));
     let _depth = header.next();
-    let row = width * 3;
-    let Some(line) = header
-        .next()
-        .and_then(|pixels| pixels.get(row * 4..row * 5))
-    else {
+    let pixels = header.next().unwrap_or_default();
+    let row = |y: usize| pixels.get(width * 3 * y..width * 3 * (y + 1));
+    let (Some(top), Some(middle)) = (row(4), row(height / 2)) else {
         return false;
     };
-    let pixels: Vec<&[u8]> = line.chunks(3).collect();
-    let middle = pixels.get(width / 2);
-    pixels.iter().filter(|&p| Some(p) == middle).count() * 10 > width * 8
+    let Some(colour) = top.chunks(3).nth(width / 2) else {
+        return false;
+    };
+    let of_colour = |row: &[u8]| row.chunks(3).filter(|&p| p == colour).count();
+    of_colour(top) * 10 > width * 8 && of_colour(middle) * 2 < width
 }
 
 /// A session on the Workstation desktop-test left, for looking at what a
@@ -7079,22 +7083,24 @@ mod tests {
 
     #[test]
     fn a_panel_is_one_colour_across_the_top() {
-        let picture = |row: &dyn Fn(usize) -> [u8; 3]| {
-            let mut ppm = b"P6\n100 10\n255\n".to_vec();
-            for _ in 0..10 {
-                ppm.extend((0..100).flat_map(row));
+        let picture = |pixel: &dyn Fn(usize, usize) -> [u8; 3]| {
+            let mut ppm = b"P6\n100 20\n255\n".to_vec();
+            for y in 0..20 {
+                ppm.extend((0..100).flat_map(|x| pixel(x, y)));
             }
             ppm
         };
-        // The pointer is over its corner.
-        assert!(has_panel(&picture(&|x| if x < 9 {
-            [255; 3]
-        } else {
-            [39; 3]
+        let wallpaper = |x: usize| [x as u8; 3];
+        // The pointer is over the panel's corner.
+        assert!(has_panel(&picture(&|x, y| match (x, y) {
+            (0..9, 0..6) => [255; 3],
+            (_, 0..6) => [39; 3],
+            _ => wallpaper(x),
         })));
-        assert!(!has_panel(&picture(&|x| [x as u8; 3])));
+        assert!(!has_panel(&picture(&|x, _| wallpaper(x))));
+        assert!(!has_panel(&picture(&|_, _| [39; 3])));
         assert!(!has_panel(b""));
-        assert!(!has_panel(b"P6\n100 10\n255\nshort"));
+        assert!(!has_panel(b"P6\n100 20\n255\nshort"));
     }
 
     #[test]
