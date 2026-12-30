@@ -1,29 +1,33 @@
-# The kernel. On x86_64, Arch Linux's configuration for the same release —
-# broad, maintained, and tested on real machines — with hideOS's fragment
-# merged over it; elsewhere the architecture's default. Drivers are modules
-# in /usr/lib/modules, under the seal, loaded by udev; what the boot needs
-# before the root is mounted is built in (see linux/hideos.config).
+# The kernel: the newest stable release that has had its first fixes, never
+# one kernel.org has stopped updating. Its configuration is Arch Linux's for
+# the same release — broad, maintained, and tested on real machines — with
+# hideOS's fragment merged over it. Arch has no aarch64: there, Linux's own
+# defconfig, for the platform's drivers, goes over Arch's x86_64 one, for
+# everything that belongs to neither. The defconfig alone has no nftables,
+# no sound for a virtual machine and no zram. What only x86 knows, `make
+# olddefconfig` drops. Drivers are modules in /usr/lib/modules, under the
+# seal, loaded by udev; what the boot needs before the root is mounted is
+# built in (see linux/hideos.config).
 [package]
 name = "linux"
-version = "7.2.8"
+version = "7.3.11"
 description = "Linux kernel"
 license = "GPL-2.0-only"
 homepage = "https://kernel.org"
 
 # Checked against kernel.org's published sha256sums for v7.x.
 [[source]]
-url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.2.8.tar.xz"
-sha256 = "12e8d5a973d1ad7c5a5c69882e4022b131ed715db7003fdcd760ddf8c3e51941"
+url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz"
+sha256 = "8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e"
 
-# Arch's configuration for 7.2.8 (archlinux/packaging/packages/linux, tag
-# 7.2.8.arch1-2). Over TLS from Arch's GitLab; Arch signs packages, not
+# Arch's configuration for 7.3.11 (archlinux/packaging/packages/linux, tag
+# 7.3.11.arch1-2). Over TLS from Arch's GitLab; Arch signs packages, not
 # this file.
 [[source]]
-url = "https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/7.2.8.arch1-2/config.x86_64"
-sha256 = "ff668413582a831e0ec872852b42570278cf3d5b3b394b4de13cf6b9119ad04e"
+url = "https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/7.3.11.arch1-2/config.x86_64"
+sha256 = "8e739a0709bb257d9b6fc5311d314417c80ffb54b493ea9986f27865cfe15a23"
 extract = false
 dest = "hideos-base-config"
-arch = "x86_64"
 
 [depends]
 # kmod for depmod, zstd to compress the modules.
@@ -32,29 +36,33 @@ build = ["toolchain", "elfutils", "openssl", "kmod", "zstd"]
 [build]
 script = """
 # The kernel reads ARCH from the environment, and calls aarch64 arm64.
+base=hideos-base-config/config.x86_64
+own="$FILES/hideos-$ARCH.config"
 case "$ARCH" in
-    aarch64) export ARCH=arm64; image=arch/arm64/boot/Image ;;
+    aarch64)
+        export ARCH=arm64
+        image=arch/arm64/boot/Image
+        base="$base arch/arm64/configs/defconfig"
+        ;;
     x86_64) image=arch/x86/boot/bzImage ;;
 esac
+fragments=$FILES/hideos.config
+if [ -f "$own" ]; then fragments="$fragments $own"; fi
 
 make mrproper
-if [ -f hideos-base-config/config.x86_64 ]; then
-    cp hideos-base-config/config.x86_64 .config
-    make olddefconfig
-else
-    make defconfig
-fi
-scripts/kconfig/merge_config.sh -m .config "$FILES/hideos.config"
+# The later file wins; a path here has no spaces.
+scripts/kconfig/merge_config.sh -m $base $fragments
 make olddefconfig
+cat $fragments > hideos.fragments
 
-# Every line of the fragment must have survived: merge_config warns about a
-# symbol olddefconfig dropped, and a warning in a build log is a setting
+# Every line of the fragments must have survived: merge_config warns about
+# a symbol olddefconfig dropped, and a warning in a build log is a setting
 # nobody will notice is missing.
 missing=0
 while IFS= read -r line; do
     case "$line" in ''|'#'*) continue ;; esac
     grep -qxF "$line" .config || { echo "not applied: $line"; missing=1; }
-done < "$FILES/hideos.config"
+done < hideos.fragments
 [ "$missing" = 0 ]
 
 make -j"$JOBS" KBUILD_BUILD_USER=hideforge KBUILD_BUILD_HOST=hideforge \\

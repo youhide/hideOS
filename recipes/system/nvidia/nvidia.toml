@@ -29,59 +29,58 @@
 # applications are unaffected: they get NVIDIA's whole userspace, matched to
 # the running module's version, from Flathub's GL extension.
 #
-# 615.71.09: the newest release (the 615 feature branch). It knows Linux
-# 7.2 — its conftest handles 7.2's rename of struct drm_atomic_state to
-# drm_atomic_commit, which 7.2.8 has — and it is what Arch Linux builds
-# against the same kernel and configuration (nvidia-open 615.71.09-6, for
-# linux 7.2.8.arch1-2). Open modules drive Turing (RTX 20, GTX 16) and
-# newer only; /usr/share/nvidia/supported-gpus.json says which, under the
-# feature "kernelopen".
+# 620.85.02: the newest release, and what Arch Linux builds against the same
+# kernel and configuration (nvidia-open 620.85.02-7, for linux
+# 7.3.11.arch1-1). The driver and the kernel are updated together: a kernel
+# the driver does not know yet does not compile here. Open modules drive
+# Turing (RTX 20, GTX 16) and newer only;
+# /usr/share/nvidia/supported-gpus.json says which, under the feature
+# "kernelopen".
 [package]
 name = "nvidia"
-version = "615.71.09"
+version = "620.85.02"
 description = "NVIDIA GPU driver: open kernel modules and NVIDIA's userspace"
 license = "(MIT OR GPL-2.0-only) AND LicenseRef-NVIDIA-Driver-License AND MIT AND Apache-2.0 AND GPL-2.0-only"
 homepage = "https://github.com/NVIDIA/open-gpu-kernel-modules"
 
 # The kernel modules' source as NVIDIA publishes it beside the .run: the
-# same tree as the open-gpu-kernel-modules tag 615.71.09. These three are
-# checked against the .sha256sum files NVIDIA publishes next to them, and
-# against Arch Linux's sha512 for the same files.
+# same tree as the open-gpu-kernel-modules tag 620.85.02. These three are
+# checked against the .sha256sum files NVIDIA publishes next to them.
 [[source]]
-url = "https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-615.71.09.tar.xz"
-sha256 = "b038fe5d70e7c3209459a8121f231543939895145f0ad0d58d34f170e7eaf7e9"
+url = "https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-620.85.02.tar.xz"
+sha256 = "536c6c2d7c85c18b6c763f35a4e8070713b39b45cd5d0c911613b1985f9bd9b8"
 
 [[source]]
-url = "https://download.nvidia.com/XFree86/Linux-x86_64/615.71.09/NVIDIA-Linux-x86_64-615.71.09.run"
-sha256 = "cdceed22bbeb61248d1a6deabc2596673e3a6501698ee71ac8d2fdc28f3b70fe"
+url = "https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run"
+sha256 = "7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534"
 extract = false
 dest = "run"
 arch = "x86_64"
 
 [[source]]
-url = "https://download.nvidia.com/XFree86/Linux-aarch64/615.71.09/NVIDIA-Linux-aarch64-615.71.09.run"
-sha256 = "21b7a442113b7057e69cf65a2d8f4d0d8705ec2a0d67ed906fbb1177810e8163"
+url = "https://download.nvidia.com/XFree86/Linux-aarch64/620.85.02/NVIDIA-Linux-aarch64-620.85.02.run"
+sha256 = "877d18c040c4a02246ef0a58df343dc606a3593adb9fc342bc49e6fd36f8bdf2"
 extract = false
 dest = "run"
 arch = "aarch64"
 
 # Checked against NVIDIA's published .sha256sum.
 [[source]]
-url = "https://download.nvidia.com/XFree86/nvidia-modprobe/nvidia-modprobe-615.71.09.tar.bz2"
-sha256 = "ac095040a1257ce1b6e813ecb41cf9d8befa8596e63ddde93fb20e78a055c2a9"
+url = "https://download.nvidia.com/XFree86/nvidia-modprobe/nvidia-modprobe-620.85.02.tar.bz2"
+sha256 = "9d1e28b9818b91825c3e795341e469527a709d254fb0cfe5db5f7a5c65e0e951"
 dest = "nvidia-modprobe"
 
 # The EGL platform libraries, newest releases, as Arch builds them with
-# 615.71.09. Tag archives: NVIDIA publishes no tarballs or signatures for
+# 620.85.02. Tag archives: NVIDIA publishes no tarballs or signatures for
 # them. egl-gbm's matches Arch's sha256 for the same archive.
 [[source]]
-url = "https://github.com/NVIDIA/egl-wayland/archive/refs/tags/1.1.23.tar.gz"
-sha256 = "01a32227f24c6b5156c096a36b03de774ae8d5d3980c60bba2473a84e2c9c673"
+url = "https://github.com/NVIDIA/egl-wayland/archive/refs/tags/1.1.24.tar.gz"
+sha256 = "4297ebcbe1476347519971c41be648e748aee0e2fdbff4a84bd3b52ef665dcab"
 dest = "egl-wayland"
 
 [[source]]
-url = "https://github.com/NVIDIA/egl-wayland2/archive/refs/tags/v1.0.2.tar.gz"
-sha256 = "19262df1df00de75bdc419d31d544953a3589e6369e5dff1a4ebcee465c6d046"
+url = "https://github.com/NVIDIA/egl-wayland2/archive/refs/tags/v1.0.3.tar.gz"
+sha256 = "099ee51bc3aa255671a2de6e607a7911047e13aaf16237bb31fbf62c3b43e685"
 dest = "egl-wayland2"
 
 # Tagged 1.1.4; its meson.build still says 1.1.3, so the library is
@@ -115,7 +114,7 @@ run = ["glibc", "gcc", "libglvnd", "mesa", "libdrm", "wayland", "kmod", "eudev"]
 
 [build]
 script = """
-version=615.71.09
+version=620.85.02
 cpu=$ARCH
 src=$PWD
 stage="$src/stage"
