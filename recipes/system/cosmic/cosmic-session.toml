@@ -77,11 +77,23 @@ kill -TERM "$manager" 2>/dev/null
 wait "$manager"
 exit "$status"
 END
-# The compositor writes to the session's log itself: cosmic-session drops
-# what it prints, and with it the reason a session ended.
+# What the compositor prints: cosmic-session drops it, and with it the reason
+# a session ended. In a file of its own, renamed to .old at each start and
+# every 4 MiB: it warns at every frame a screen refuses, without end.
 install -Dm755 /dev/stdin /usr/lib/hideos/cosmic-comp <<'END'
-#!/bin/sh
-exec /usr/bin/cosmic-comp "$@" >>"${XDG_STATE_HOME:-$HOME/.local/state}/cosmic-session.log" 2>&1
+#!/usr/bin/zsh -f
+log=${XDG_STATE_HOME:-$HOME/.local/state}/cosmic-comp.log
+exec /usr/bin/cosmic-comp "$@" > >(
+    # cosmic-session's socket is the compositor's alone.
+    [[ -n $COSMIC_SESSION_SOCK ]] && { exec {COSMIC_SESSION_SOCK}>&- } 2>/dev/null
+    [[ -e $log ]] && mv -f $log $log.old
+    log=$log exec awk '
+        { print > ENVIRON["log"]; fflush(); size += length($0) + 1 }
+        size > 4194304 {
+            close(ENVIRON["log"]); size = 0
+            system("mv -f \\"$log\\" \\"$log.old\\"")
+        }'
+) 2>&1
 END
 head -8 /usr/bin/start-cosmic
 """
