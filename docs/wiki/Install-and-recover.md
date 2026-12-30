@@ -9,7 +9,7 @@ and ["Recovery"](../../ARCHITECTURE.md#recovery). All of it is exercised by
 ## In a virtual machine
 
 The Workstation's installer is a download, from the edge channel:
-[installer-workstation-x86_64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-132).
+[installer-workstation-x86_64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-140).
 It wants x86_64, UEFI with Secure Boot off, 4 GiB of memory, and an empty
 disk of 32 GB or more **before** it on the virtio bus. With QEMU and OVMF,
 as Debian and Ubuntu install them:

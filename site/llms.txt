@@ -33,7 +33,7 @@ Windows, and NVIDIA's driver is a signed extension that each update brings
 along. Not yet for daily use. The x86_64 images of both editions are public on
 ghcr.io/youhide/hideos, and an installed hideOS updates from them; an
 installer of the Workstation for x86_64 virtual machines is at
-https://github.com/youhide/hideOS/releases/tag/installer-edge-132,
+https://github.com/youhide/hideOS/releases/tag/installer-edge-140,
 from the edge channel, not signed yet and without NVIDIA's driver.
 aarch64 images are still to come.
 
