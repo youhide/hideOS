@@ -2,8 +2,7 @@
 # tab and by nothing else: for aarch64, which has to be built on an arm64
 # machine, because the bootstrap runs what it builds.
 #
-# A machine there has six hours, about 14 GB of disk and no memory of the
-# last one. So hideforge publishes every package to a registry the moment it
+# A machine there has six hours and no memory of the last one. So hideforge publishes every package to a registry the moment it
 # is built, and takes from there what is published: a run that stops, for
 # time or for a failure, costs the package it was in the middle of. Start it
 # again and it goes on. Nothing is passed through the Actions cache.
@@ -142,15 +141,61 @@ jobs:
           docker run --rm --volume hideos-work:/work hideos-builder:dev \
             sh -c 'log=$(ls -t /work/logs/*.log | head -n 1); echo "$log"; tail -n 400 "$log"' || true
 
-      - name: Boot it
+      # From memory first, the smallest proof, and then from a disk: the
+      # firmware, the boot manager, hidestage and the sealed image, which is
+      # how a machine starts. Every test, past one that fails: a run shows
+      # all that is wrong. They build what they test, so they ask for the
+      # packages exactly as the build did.
+      - name: Test it
         if: inputs.what == 'minimal'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf
-          cargo xtask boot --arch "$ARCH" --test
         env:
           ARCH: ${{ inputs.arch }}
+          HIDEFORGE_REMOTE_PUSH: "1"
+          REGISTRY_AUTH_FILE: /src/target/.ghcr-auth.json
+        run: |
+          HIDEFORGE_REMOTE="docker://$STORE"
+          HIDEFORGE_HOST_ID="containerfile-$(sha256sum tools/builder/Containerfile | cut -c1-32)-$ARCH"
+          export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
+          sudo apt-get update -qq
+          sudo apt-get install --yes -qq --no-install-recommends swtpm \
+            qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf > /dev/null
+          mkdir -p target/logs
+          failed=
+          try() {
+            name=$1; shift
+            started=$SECONDS
+            echo "::group::$name"
+            if timeout 60m cargo xtask "$@" --arch "$ARCH" 2>&1 | tee "target/logs/test-$name.log"; then
+              result=ok
+            else
+              result=FAILED; failed="$failed $name"
+            fi
+            echo "::endgroup::"
+            echo "$result  $name ($((SECONDS - started)) s)" | tee -a target/logs/tests.txt
+          }
+          set -o pipefail
+          try boot-from-memory boot --test
+          try install install
+          try boot-from-disk boot --disk --test
+          try net-test net-test
+          try installer-test installer-test
+          try sysext-test sysext-test
+          try crypt-test crypt-test
+          try registry-test registry-test
+          try update-test update-test
+          cat target/logs/tests.txt
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
+
+      - name: Keep the logs
+        if: always() && inputs.what == 'minimal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ inputs.arch }}
+          path: |
+            target/logs
+            target/images/**/*.log
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Sign out
         if: always()

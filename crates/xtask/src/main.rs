@@ -908,8 +908,8 @@ fn qemu_with(arch: Arch, edition: Edition, no_hvf: bool) -> Command {
     let mut command = Command::new(arch.qemu);
     // A watchdog, which hidestage arms: a guest that hangs resets, and
     // -no-reboot turns the reset into QEMU exiting, as for a panic.
+    command.args(["-device", "i6300esb"]);
     if arch.name == "x86_64" {
-        command.args(["-device", "i6300esb"]);
         // Suspend to RAM, which q35 hides by default.
         command.args(["-global", "ICH9-LPC.disable_s3=0"]);
     }
