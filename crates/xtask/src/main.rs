@@ -2607,6 +2607,14 @@ fn setup_test(args: &[String]) -> Result<(), String> {
             && out.lines().filter(|l| l.trim() == "1").count() == 2,
         &out,
     );
+    // No TPM in this machine: setup has to say the passphrase will be asked
+    // at every start, as the next boot shows.
+    let out = guest.run(&greeter("DiskUnlocksItself"), minute)?;
+    check(
+        "it knows this machine cannot open the disk by itself",
+        out.contains("boolean false"),
+        &out,
+    );
     let out = guest.run(&setup("nobody", "SetLanguage string:pt_BR.UTF-8"), minute)?;
     check(
         "anyone but the greeter is refused",

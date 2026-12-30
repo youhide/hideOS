@@ -111,6 +111,13 @@ impl Setup1 {
         key.exists() && !opens_nothing(&key).await
     }
 
+    /// Whether the machine can open an encrypted disk by itself. One that
+    /// cannot — a Mac's virtual machines have no TPM — asks for the
+    /// passphrase at every start, which setup says before it is chosen.
+    async fn disk_unlocks_itself(&self) -> bool {
+        crate::crypt::has_tpm()
+    }
+
     async fn set_language(
         &self,
         #[zbus(header)] header: Header<'_>,

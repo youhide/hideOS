@@ -30,6 +30,12 @@ const SEALED_PATH: &str = "EFI/hideos/root.tpm2";
 /// PCR 7: Secure Boot's state and keys.
 const PCRS: u32 = 1 << 7;
 
+/// Whether this machine has a TPM the disk's key can be sealed to. Without
+/// one, every start asks for the passphrase.
+pub fn has_tpm() -> bool {
+    Path::new(TPM).exists()
+}
+
 pub fn tpm_enroll(args: &[String]) -> Result<()> {
     let if_missing = match args {
         [] => false,
@@ -40,7 +46,7 @@ pub fn tpm_enroll(args: &[String]) -> Result<()> {
         say("the root is not encrypted");
         return Ok(());
     };
-    if !Path::new(TPM).exists() {
+    if !has_tpm() {
         say("this machine has no TPM");
         return Ok(());
     }

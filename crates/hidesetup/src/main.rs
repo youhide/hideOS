@@ -43,6 +43,7 @@ struct Offer {
     zones: Vec<String>,
     online: bool,
     disk_needs_passphrase: bool,
+    disk_unlocks_itself: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -537,11 +538,22 @@ impl App {
     fn account_view(&self) -> Element<'_, Message> {
         column::with_capacity(5)
             .spacing(12)
-            .push(text::body(if self.offer.disk_needs_passphrase {
-                "Your account administers this computer. Its password also unlocks the disk."
-            } else {
-                "Your account administers this computer."
-            }))
+            .push(text::body(
+                match (
+                    self.offer.disk_needs_passphrase,
+                    self.offer.disk_unlocks_itself,
+                ) {
+                    (false, _) => "Your account administers this computer.",
+                    (true, true) => {
+                        "Your account administers this computer. Its password also unlocks \
+                         the disk."
+                    }
+                    (true, false) => {
+                        "Your account administers this computer. Its password also unlocks \
+                         the disk, each time the computer starts."
+                    }
+                },
+            ))
             .push(widget::text_input("Full name", &self.full_name).on_input(Message::FullName))
             .push(widget::text_input("Account name", &self.login).on_input(Message::Login))
             .push(
@@ -557,11 +569,15 @@ impl App {
     }
 
     fn disk_view(&self) -> Element<'_, Message> {
-        text::body(
+        text::body(if self.offer.disk_unlocks_itself {
             "The disk is encrypted. Your password unlocks it when the computer \
              cannot unlock it by itself, and a recovery key unlocks it if the \
-             password is lost.",
-        )
+             password is lost."
+        } else {
+            "The disk is encrypted. This computer has no TPM to unlock it with, so \
+             it asks for your password each time it starts. A recovery key unlocks \
+             it if the password is lost."
+        })
         .into()
     }
 
