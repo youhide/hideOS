@@ -72,10 +72,16 @@ session=$(sed -n 's@^0::\\(/hidelogin.slice/session-[^/]*\\).*@/sys/fs/cgroup\\1
 ) &
 manager=$!
 status=0
-/usr/bin/cosmic-session "$@" || status=$?
+/usr/bin/cosmic-session /usr/lib/hideos/cosmic-comp || status=$?
 kill -TERM "$manager" 2>/dev/null
 wait "$manager"
 exit "$status"
+END
+# The compositor writes to the session's log itself: cosmic-session drops
+# what it prints, and with it the reason a session ended.
+install -Dm755 /dev/stdin /usr/lib/hideos/cosmic-comp <<'END'
+#!/bin/sh
+exec /usr/bin/cosmic-comp "$@" >>"${XDG_STATE_HOME:-$HOME/.local/state}/cosmic-session.log" 2>&1
 END
 head -8 /usr/bin/start-cosmic
 """
