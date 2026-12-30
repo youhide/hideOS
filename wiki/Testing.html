@@ -187,8 +187,10 @@ resolving a name needs the host to be online. One install, one boot.</p>
 most computers do not have: every write to it fails. Minimal boots so, with a
 screen and a keyboard and nothing else to read it by; a line typed on that
 keyboard makes a file and turns the machine off, and a second boot, with a
-serial port, finds the file. x86_64 only: QEMU’s aarch64 machine always has
-its port.</p>
+serial port, finds the file. In the file is what the kernel writes to: the
+screen, and the virtio console, the only other thing Apple’s hypervisor gives
+a virtual machine. QEMU’s aarch64 machine always has its port, so there the
+guest gets a description of the machine that does not name it.</p>
 <p>Then the installer on the same machine, with an empty disk: it has to be
 there waiting after two minutes, and to turn the machine off when it is
 answered no.</p>
@@ -203,7 +205,9 @@ disk; it asks for the passphrase and refuses a wrong one; the first boot
 seals the key to the TPM; the second boots without asking; with Secure Boot
 turned on, PCR 7 changes, the TPM refuses, it asks, and the passphrase
 still opens it; with no TPM, it asks. <strong>Needs <code>swtpm</code> on PATH</strong> (<code>brew install swtpm</code>), which runs on the host and gives QEMU its TPM. One
-install, four boots; on a Mac the three with a TPM run emulated. ROADMAP H4 records whether the TPM path has been run.</p>
+install, four boots; on a Mac the three with a TPM run emulated. On
+aarch64, the boot with Secure Boot is left out: there is no such firmware
+here yet. ROADMAP H4 records whether the TPM path has been run.</p>
 <h3 id="sysext-test"><code>sysext-test</code><a class="anchor" href="#sysext-test" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Builds <code>hello-sysext</code> (in <code>recipes/system/test</code>) as a system extension
 three ways and checks, on an installed Minimal: an unsigned one is refused
@@ -273,7 +277,11 @@ click; the power button asks rather than powering off, and the machine powers of
 minute, with the session up. A second boot logs in again and checks that
 COSMIC’s Suspend action suspends and the clock wakes the machine — last,
 because after QEMU’s S3 resume virtio-gpu’s commits stall and a session
-can no longer end cleanly. The first Workstation build is most of a day; see
+can no longer end cleanly. Not on aarch64: nothing would wake QEMU’s machine
+there. Its pictures,
+<code>desktop-test*.png</code> beside the image, wait for the desktop to be drawn and
+still. A session that ends by itself ends the test too, with the session’s
+own log. The first Workstation build is most of a day; see
 <a href="Building.html">Building</a>.</p>
 <p>With <code>--keep</code> its disk stays for <code>cargo xtask desktop-shell</code>, which logs in
 once and then runs whatever files it is given: as root at the console, or,
@@ -313,7 +321,7 @@ menu. <code>--display</code> sets the screen QEMU announces through EDID.</li>
 </ul>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Building.html"><span>Previous</span>Building</a><a class="next" rel="next" href="Boot-chain.html"><span>Next</span>Boot chain</a></nav>
-      <p class="edit">Built from commit <code>b19f273</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>f03c40e</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Testing.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

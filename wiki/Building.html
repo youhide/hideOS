@@ -121,7 +121,7 @@ the processor, and a boot of the Workstation takes many times as long.</p>
 <h2 id="an-image">An image<a class="anchor" href="#an-image" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">cargo xtask image                          # hideOS Minimal
 cargo xtask image --edition workstation    # hideOS Workstation
-cargo xtask image --arch aarch64           # not built yet; see ROADMAP H1
+cargo xtask image --arch aarch64           # on an arm64 machine; see below
 </code></pre>
 <p>This runs hideforge, built in release mode, inside the builder, and asks it
 for the edition’s image with everything a disk needs: the composefs
@@ -173,6 +173,12 @@ built on an aarch64 machine: on an x86 one every compiler would run under
 emulation, for days. <code>cargo xtask image --arch aarch64</code> does it on any
 arm64 Linux host with the builder, and boots it in QEMU’s <code>virt</code> machine
 with <code>--arch aarch64</code> on the same commands as below.</p>
+<p>Without such a machine, GitHub’s own do it: Actions, <strong>Build</strong>, “Run
+workflow” (<a href="https://github.com/youhide/hideOS/blob/main/.github/workflows/build.yml">build.yml</a>). It publishes each
+package as it is built and starts from what is published, so a run that hits
+the six-hour limit goes on in the next. <code>workstation</code> with every test passed
+leaves two artifacts: the installer for a virtual machine, packed, with its
+manifest; and the images. Those are what gets published, not a second build.</p>
 <h2 id="a-disk-and-booting-it">A disk, and booting it<a class="anchor" href="#a-disk-and-booting-it" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">cargo xtask install                  # target/images/minimal-x86_64/disk.raw
 cargo xtask boot                     # Minimal from RAM; quit QEMU with Ctrl-A X
@@ -208,7 +214,7 @@ listed at the top of
 <a href="https://github.com/youhide/hideOS/blob/main/crates/hideforge/src/main.rs">crates/hideforge/src/main.rs</a>.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Install-and-recover.html"><span>Previous</span>Install and recover</a><a class="next" rel="next" href="Testing.html"><span>Next</span>Testing</a></nav>
-      <p class="edit">Built from commit <code>b19f273</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Building.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>f03c40e</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Building.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

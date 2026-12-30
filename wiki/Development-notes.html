@@ -143,7 +143,7 @@ after <code>/proc</code> is mounted, not when <code>--swap</code> is parsed.</p>
 asks its questions and Minimal’s shell runs — is the screen. The kernel
 writes its errors to the serial port and to a virtio console, <code>hvc0</code>, too;
 what hidestage and oxinit say is on <code>/dev/console</code> alone. Test builds (everything <code>cargo xtask</code>
-builds) append <code>console=ttyS0</code>, which makes the serial port the console, so
+builds) append <code>console=ttyS0</code>, or <code>ttyAMA0</code> on aarch64, which makes the serial port the console, so
 the tests can read and type on it.</p>
 <h2 id="the-dbus-launch-helper-is-4755">The dbus launch helper is <code>4755</code><a class="anchor" href="#the-dbus-launch-helper-is-4755" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>dbus-daemon’s launch helper starts system services on demand — Flatpak’s
@@ -186,7 +186,7 @@ forked when it is outside its cgroup, and wakes for its shutdown deadline
 (youhide/oxinit#25, released in v0.2.0).</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="hideforge.html"><span>Previous</span>hideforge</a></nav>
-      <p class="edit">Built from commit <code>b19f273</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Development-notes.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>f03c40e</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Development-notes.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

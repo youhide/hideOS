@@ -78,8 +78,12 @@ and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md#recover
 <code>cargo xtask installer-test</code>; see <a href="Testing.html">Testing</a>.</p>
 <h2 id="in-a-virtual-machine">In a virtual machine<a class="anchor" href="#in-a-virtual-machine" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>The Workstation’s installer is a download, from the edge channel:
-<a href="https://github.com/youhide/hideOS/releases/tag/installer-edge-140">installer-workstation-x86_64-vm.img.zst</a>.
-It wants x86_64, UEFI with Secure Boot off, 4 GiB of memory, and an empty
+<a href="https://github.com/youhide/hideOS/releases/tag/installer-edge-140">installer-workstation-x86_64-vm.img.zst</a>
+for x86_64, and
+<a href="https://github.com/youhide/hideOS/releases/tag/installer-edge-168">installer-workstation-aarch64-vm.img.zst</a>
+for ARM, Apple silicon included. The rest of this is the x86_64 one; the
+other wants the same, as <a href="#on-arm">below</a>.
+It wants UEFI with Secure Boot off, 4 GiB of memory, and an empty
 disk of 32 GB or more <strong>before</strong> it on the virtio bus. With QEMU and OVMF,
 as Debian and Ubuntu install them:</p>
 <pre><code class="language-sh">zstd -d installer-workstation-x86_64-vm.img.zst
@@ -106,6 +110,26 @@ has its sizes and SHA-256: that says the download is complete, not who
 made it.</li>
 <li>NVIDIA’s driver is not in it.</li>
 </ul>
+<h3 id="on-arm">On ARM<a class="anchor" href="#on-arm" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The virtual machine is QEMU’s <code>virt</code>, with the firmware Debian and Ubuntu
+have in <code>qemu-efi-aarch64</code>. On a Mac <code>-accel hvf</code> takes the place of
+<code>-accel kvm</code>.</p>
+<pre><code class="language-sh">zstd -d installer-workstation-aarch64-vm.img.zst
+qemu-img create -f qcow2 hideos.qcow2 64G
+cp /usr/share/AAVMF/AAVMF_VARS.fd hideos.vars
+
+qemu-system-aarch64 -M virt -accel kvm -cpu host -smp 4 -m 4G \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd \
+    -drive if=pflash,format=raw,unit=1,file=hideos.vars \
+    -device virtio-blk-pci,drive=disk -drive if=none,id=disk,format=qcow2,file=hideos.qcow2 \
+    -device virtio-blk-pci,drive=medium \
+    -drive if=none,id=medium,format=raw,readonly=on,file=installer-workstation-aarch64-vm.img \
+    -device virtio-gpu-pci -device qemu-xhci -device usb-kbd -device usb-tablet \
+    -nic user,model=virtio-net-pci -serial none
+</code></pre>
+<p>There is no Secure Boot and no NVIDIA driver on ARM. Its
+<a href="https://youhide.github.io/hideOS/installer/edge/workstation-aarch64.json">manifest</a>
+is beside the other.</p>
 <h2 id="the-installer-medium">The installer medium<a class="anchor" href="#the-installer-medium" aria-hidden="true" tabindex="-1">#</a></h2>
 <pre><code class="language-sh">cargo xtask installer                        # Minimal
 cargo xtask installer --edition workstation
@@ -240,7 +264,8 @@ hours but where the region uses AM and PM;</li>
 an administrator;</li>
 <li>on an encrypted disk: the password becomes the disk’s passphrase, a
 recovery key is made and shown once, and the setup key is taken out of
-the disk and off the ESP.</li>
+the disk and off the ESP. On a machine without a TPM, as a Mac’s virtual
+machines are, setup says that the password is asked at every start.</li>
 </ol>
 <p>hidesetup changes nothing itself. Each page is a call to hideupd’s
 <code>os.hide.Setup1</code>, which answers only the greeter’s user and root, and only
@@ -292,7 +317,7 @@ will start. It never counts its attempts and is never the default. See
 <a href="Boot-chain.html">Boot chain</a> and <a href="https://github.com/youhide/hideBoot">youhide/hideBoot</a>.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="index.html"><span>Previous</span>hideOS wiki</a><a class="next" rel="next" href="Building.html"><span>Next</span>Building</a></nav>
-      <p class="edit">Built from commit <code>b19f273</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Install-and-recover.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>f03c40e</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Install-and-recover.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 

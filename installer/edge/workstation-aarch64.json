@@ -1,0 +1,11 @@
+{
+  "version": "168",
+  "architecture": "aarch64",
+  "edition": "workstation",
+  "channel": "edge",
+  "url": "https://github.com/youhide/hideOS/releases/download/installer-edge-168/installer-workstation-aarch64-vm.img.zst",
+  "packed": 1773254765,
+  "packed_sha256": "c1ee6e7e9fe4d155dda63fe89e65a9c37accf70d4adbf269986dafd1d858c5b9",
+  "size": 3883925504,
+  "sha256": "ead11346fe4d83091101a35677b3f68c58d4e8c38facdc4c97269b3393740143"
+}
