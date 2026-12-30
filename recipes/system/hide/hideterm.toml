@@ -3,14 +3,14 @@
 # either. It does not replace itself in /usr/bin; updates are the image's.
 [package]
 name = "hideterm"
-version = "0.1.20"
+version = "0.1.21"
 description = "hideTerm, a GPU-accelerated terminal"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideTerm"
 
 [[source]]
-url = "https://github.com/youhide/hideTerm/archive/refs/tags/v0.1.20.tar.gz"
-sha256 = "cbec97c5cfe3ecba482c63c0f4401040145ff8431ca77947a8ff27d56cc15d68"
+url = "https://github.com/youhide/hideTerm/archive/refs/tags/v0.1.21.tar.gz"
+sha256 = "33f4efb3417c6ae4797fbcf64e69878a7e4221a946ff83ee98167a693d559e0e"
 
 [depends]
 build = ["toolchain", "stage1-rust", "libxkbcommon", "wayland", "fontconfig", "freetype"]
