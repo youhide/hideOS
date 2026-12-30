@@ -1843,7 +1843,8 @@ fn session_stays(guest: &mut Guest) -> Result<(), String> {
             "setopt nonomatch; sleep 25; \
              for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && print panel-up; done 2>/dev/null; \
              ls /run/user/1000/; dmesg | tail -n 40; tail -n 5 /var/log/oxinit/greetd.log; \
-             tail -n 80 /home/{DEV_USER}/.local/state/cosmic-session.log"
+             tail -n 60 /home/{DEV_USER}/.local/state/cosmic-session.log; \
+             tail -n 20 /home/{DEV_USER}/.local/state/cosmic-comp.log"
         ),
         Duration::from_secs(90),
     )?;
@@ -6308,8 +6309,9 @@ fn publish(args: &[String]) -> Result<(), String> {
             "`{channel}` is not a channel: stable, beta or edge"
         ));
     }
-    if arch.name != "x86_64" {
-        return Err("only x86_64 is published for now".to_owned());
+    // `promote`, which the other channels come from, is x86_64's still.
+    if arch.name != "x86_64" && channel != "edge" {
+        return Err(format!("{} is published on edge alone", arch.name));
     }
     let dir = image_dir(edition, arch)?;
     let archive = dir.join("image.oci.tar");

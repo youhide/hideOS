@@ -5,6 +5,8 @@ in the session.
 
 A size chosen in Settings is kept, for as long as the screen has it, until
 the screen's own is chosen again: `mode_chosen` in outputs.ron says so.
+One chosen before this patch is not marked, and is lost once: what is saved
+does not tell it from the size the screen had.
 Physical screens are left alone.
 
 --- a/cosmic-comp-config/src/output/comp.rs

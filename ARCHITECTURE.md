@@ -679,7 +679,8 @@ roadmaps stay in step.
   rather than per person, and no way to hand a running manager a variable
   the session sets later, such as `WAYLAND_DISPLAY` — the portals are
   started by the session bus for that reason. `start-cosmic` still sends the
-  session's own output to `~/.local/state/cosmic-session.log`.
+  session's own output to `~/.local/state/cosmic-session.log`, and the
+  compositor's goes to `cosmic-comp.log` beside it.
 - **A boot-complete signal** that hideOS can hang `hide-boot-ok` on. Possibly
   just a target; to be decided there.
 - **Ordering against devices.** A unit that needs a GPU, a network interface or
