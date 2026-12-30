@@ -2088,12 +2088,15 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     );
     let out = guest.run(
         "ls /usr/libexec/xdg-desktop-portal /usr/libexec/xdg-desktop-portal-cosmic \
-         /usr/libexec/flatpak-system-helper; grep -c os.hide.Update1 /usr/bin/cosmic-settings",
+         /usr/libexec/flatpak-system-helper && \
+         grep -q os.hide.Update1 /usr/bin/cosmic-settings && print all-there",
         minute,
     )?;
     check(
         "the portals, Flatpak's helper, and Settings' Updates page are in the image",
-        !out.contains("No such file") && out.lines().last().is_some_and(|l| l.trim() != "0"),
+        // Its own word: other services print to this console too, and theirs
+        // may be about files of their own that are not there.
+        out.contains("all-there"),
         &out,
     );
 
