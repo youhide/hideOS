@@ -4164,7 +4164,7 @@ fn nvidia_test(args: &[String]) -> Result<(), String> {
     check(
         "its modules are the running kernel's, and indexed with the image's",
         out.contains("nvidia")
-            && out.contains("615.71.09")
+            && out.contains("620.85.02")
             && out.contains(&format!("{release} "))
             && ["nvidia.ko", "nvidia-modeset.ko", "nvidia-drm.ko"]
                 .iter()
@@ -4192,7 +4192,7 @@ fn nvidia_test(args: &[String]) -> Result<(), String> {
          /usr/lib/libcuda.so.1 /usr/lib/libnvidia-ml.so.1 /usr/lib/libnvidia-egl-wayland.so.1 \
          /usr/lib/libnvidia-egl-gbm.so.1 /usr/lib/gbm/nvidia-drm_gbm.so /usr/bin/nvidia-smi; do \
          [[ -e $f ]] || print \"missing $f\"; ldd $f | grep 'not found'; done; \
-         ls /usr/share/glvnd/egl_vendor.d; ls /usr/lib/firmware/nvidia/615.71.09 | head -n 2; \
+         ls /usr/share/glvnd/egl_vendor.d; ls /usr/lib/firmware/nvidia/620.85.02 | head -n 2; \
          nvidia-smi; print smi=$?; modprobe -c | grep -E '^blacklist nouveau|^softdep nvidia'",
         minute,
     )?;

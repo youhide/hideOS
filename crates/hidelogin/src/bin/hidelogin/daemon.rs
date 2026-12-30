@@ -252,6 +252,12 @@ impl Daemon {
                     send(&c.stream, &seatd::encode(reply), None)?;
                 }
             }
+            Effect::SendTogether(client, replies) => {
+                if let Some(c) = self.clients.get(client) {
+                    let message: Vec<u8> = replies.iter().flat_map(seatd::encode).collect();
+                    send(&c.stream, &message, None)?;
+                }
+            }
             Effect::Activate(client, id) => {
                 if let Some(fd) = self.clients.get(client).and_then(|c| c.devices.get(id)) {
                     sys::drm_set_master(fd)?;

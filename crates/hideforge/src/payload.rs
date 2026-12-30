@@ -530,6 +530,14 @@ mod tests {
 
     #[test]
     fn a_console_that_does_not_fit_is_refused() {
+        // An image whose command line names the virtio console already.
+        let old = "console=ttyS0 console=hvc0 console=tty0 panic=10 console=ttyS0";
+        let new = with_console(old, SERIAL, "hvc0").unwrap();
+        assert_eq!(new.len(), old.len());
+        assert_eq!(
+            new.trim_end(),
+            "console=hvc0  console=hvc0 console=tty0 panic=10 console=hvc0"
+        );
         assert!(with_console(SERIAL, SERIAL, "ttyAMA0").is_err());
         assert!(with_console(SERIAL, SERIAL, "a b").is_err());
         assert!(with_console("quiet", SERIAL, "tty0").is_err());
