@@ -1887,32 +1887,30 @@ fn settled_picture(
 }
 
 /// Whether a picture QEMU wrote, a binary PPM, has COSMIC's panel along its
-/// top: one colour nearly all the way across, above the panel's icons, and
-/// another halfway down. A compositor with nothing to show yet is one
-/// colour all over.
+/// top: one colour nearly all the way across, above the panel's icons, that
+/// is not nearly the whole screen's as well, which is how a compositor with
+/// nothing to show yet looks. A dark window has the panel's colour too: a
+/// maximised one leaves a fifth of the screen in others.
 fn has_panel(ppm: &[u8]) -> bool {
     let mut header = ppm.splitn(4, |&b| b == b'\n');
     if header.next() != Some(b"P6") {
         return false;
     }
-    let mut size = header
+    let width = header
         .next()
         .and_then(|l| std::str::from_utf8(l).ok())
-        .unwrap_or_default()
-        .split(' ')
-        .map(|n| n.parse::<usize>().unwrap_or(0));
-    let (width, height) = (size.next().unwrap_or(0), size.next().unwrap_or(0));
+        .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
+        .unwrap_or(0);
     let _depth = header.next();
     let pixels = header.next().unwrap_or_default();
-    let row = |y: usize| pixels.get(width * 3 * y..width * 3 * (y + 1));
-    let (Some(top), Some(middle)) = (row(4), row(height / 2)) else {
+    let Some(top) = pixels.get(width * 3 * 4..width * 3 * 5) else {
         return false;
     };
     let Some(colour) = top.chunks(3).nth(width / 2) else {
         return false;
     };
-    let of_colour = |row: &[u8]| row.chunks(3).filter(|&p| p == colour).count();
-    of_colour(top) * 10 > width * 8 && of_colour(middle) * 2 < width
+    let of_colour = |part: &[u8]| part.chunks(3).filter(|&p| p == colour).count();
+    of_colour(top) * 10 > width * 8 && of_colour(pixels) * 20 < pixels.len() / 3 * 19
 }
 
 /// A session on the Workstation desktop-test left, for looking at what a
@@ -2206,6 +2204,32 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             drawn,
             "see desktop-test.png",
         );
+
+        // Asked as an application asks: by the portal, through COSMIC's
+        // backend, which file dialogs come from too. The portal gives a
+        // backend 25 seconds to start and then does without it until the
+        // next login, and an emulated machine can take longer: there the
+        // answer is only shown.
+        let out = guest.run(
+            &format!(
+                "setopt nonomatch; \
+                 for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
+                 envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
+                 ( USERNAME={DEV_USER}; env -i $envs dbus-send --session --print-reply --reply-timeout=60000 \
+                 --dest=org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
+                 org.freedesktop.portal.Settings.ReadOne \
+                 string:org.freedesktop.appearance string:color-scheme ) 2>&1; \
+                 grep -a 'service.*portal' /home/{DEV_USER}/.local/state/cosmic-session.log | tail -n 12"
+            ),
+            Duration::from_secs(90),
+        )?;
+        let told = out.contains("uint32 1");
+        if told || accelerators(arch).len() > 1 {
+            check("applications are told that the desktop is dark", told, &out);
+        } else {
+            println!("        applications are not told that the desktop is dark:");
+            println!("        {}", out.replace('\n', "\n        "));
+        }
 
         // The project's other two, which bring their own drawing with them
         // as hideTerm does: each opened, kept up, its window saved, and
@@ -7100,6 +7124,11 @@ mod tests {
         assert!(has_panel(&picture(&|x, y| match (x, y) {
             (0..9, 0..6) => [255; 3],
             (_, 0..6) => [39; 3],
+            _ => wallpaper(x),
+        })));
+        // A dark window over the middle, and the dock below it.
+        assert!(has_panel(&picture(&|x, y| match y {
+            0..17 => [39; 3],
             _ => wallpaper(x),
         })));
         assert!(!has_panel(&picture(&|x, _| wallpaper(x))));
