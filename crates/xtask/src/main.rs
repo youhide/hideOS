@@ -582,6 +582,17 @@ fn builder_command(runtime: &str, root: &Path, interactive: bool) -> Command {
     {
         command.args(["--env", &format!("HIDEFORGE_HOST_ID={id}")]);
     }
+    // Where hideforge keeps finished outputs, when it is told to: see its
+    // `remote`. The registry's credentials are a path inside the builder.
+    for name in [
+        "HIDEFORGE_REMOTE",
+        "HIDEFORGE_REMOTE_PUSH",
+        "REGISTRY_AUTH_FILE",
+    ] {
+        if env::var_os(name).is_some() {
+            command.args(["--env", name]);
+        }
+    }
     // KVM, where the host has it. Docker Desktop on macOS never does: QEMU
     // inside the builder runs on TCG there, and `firmware-smoke` on the host
     // is the faster path.
@@ -690,7 +701,7 @@ echo "ok    target build: pivoted root, inputs visible, builder gone"
 echo "ok    output is exactly what the build created"
 echo "ok    a later stage replaces and deletes an earlier stage's files"
 
-$F build stage1-target | grep -q cached || fail "a second build should be cached"
+$F build stage1-target | grep cached >/dev/null || fail "a second build should be cached"
 echo "ok    unchanged inputs are not rebuilt"
 
 $F build stage1-replaces 2>&1 | grep -q "replaced inherited /usr/lib/stage1-marker" \
@@ -700,6 +711,21 @@ echo "ok    replacing a file from the same stage is refused"
 $F build stage1-fails 2>&1 | grep -q "exit status: 3" || fail "the script's exit status should be reported"
 ls -d $W/store/*-stage1-fails-1 >/dev/null 2>&1 && fail "a failed build should leave no store path"
 echo "ok    a failed build reports its status and leaves no store path"
+
+export HIDEFORGE_REMOTE=oci:$W/published
+other="$F --work $W/other"
+rm -rf $W/store
+HIDEFORGE_REMOTE_PUSH=1 $F build stage1-target >/dev/null || fail "building and publishing should work"
+$other build stage1-target | grep "0 to build, 1 to download" >/dev/null \
+    || fail "a published output should be downloaded, and nothing it was built from"
+tree() { (cd $1/store/*-stage1-target-1 && find . -printf '%p %m %U %G %T@ %l\n' | sort && find . -type f | sort | xargs sha256sum); }
+[ "$(tree $W)" = "$(tree $W/other)" ] || fail "a downloaded output should be the published one"
+echo "ok    a published output is taken instead of built, without its inputs"
+HIDEFORGE_REMOTE=docker://localhost:1/none $F --work $W/third build stage1-target >/dev/null 2>&1 \
+    && fail "a registry that does not answer should stop the build"
+[ -z "$(ls -A $W/third/store 2>/dev/null)" ] || fail "nothing should be built without the registry's answer"
+echo "ok    a registry that does not answer stops the build"
+unset HIDEFORGE_REMOTE
 
 [ -z "$(ls -A $W/build 2>/dev/null)" ] || fail "build directories left behind: $(ls $W/build)"
 echo "ok    no build directories left behind"

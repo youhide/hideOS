@@ -167,3 +167,22 @@ Everything lives in the builder's `/work` volume:
 A failed build leaves no store path behind: the output is written to a
 temporary name and renamed into the store only on success, so a store path
 that exists is a build that finished.
+
+## Finished outputs in a registry
+
+A machine that is thrown away after a few hours — GitHub's, where aarch64 is
+built (`.github/workflows/build.yml`) — cannot keep `/work`. With
+`HIDEFORGE_REMOTE=docker://REGISTRY/NAME`, hideforge looks each output up in
+a container registry by its store name before building it, and with
+`HIDEFORGE_REMOTE_PUSH=1` it publishes each one as soon as it is built. An
+output is an image of one layer, the directory as it is in the store.
+
+It works from the targets to their inputs: what is published needs none of
+its inputs, so only what a build of something missing takes is downloaded. A
+registry that does not answer stops the run. Taking that for "not published"
+would build the compiler again.
+
+The registry's digests say that an output arrived as it was published. They
+do not say that it was built from the inputs its name gives, so whoever can
+write there is trusted as the builder is. Nothing uses a registry unless it
+is told to.

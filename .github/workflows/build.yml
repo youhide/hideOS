@@ -1,0 +1,151 @@
+# Builds hideOS on GitHub's own machines, started by hand from the Actions
+# tab and by nothing else: for aarch64, which has to be built on an arm64
+# machine, because the bootstrap runs what it builds.
+#
+# A machine there has six hours, about 14 GB of disk and no memory of the
+# last one. So hideforge publishes every package to a registry the moment it
+# is built, and takes from there what is published: a run that stops, for
+# time or for a failure, costs the package it was in the middle of. Start it
+# again and it goes on. Nothing is passed through the Actions cache.
+#
+# Only the standard machines, which are free for a public repository. The
+# packages are public too, or they would count against a paid quota: that is
+# checked before anything is built.
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Architecture
+        type: choice
+        options: [aarch64, x86_64]
+        default: aarch64
+      what:
+        description: What to build
+        type: choice
+        options: [toolchain, minimal]
+        default: toolchain
+
+# One at a time for an architecture: two would build the same packages.
+concurrency:
+  group: build-${{ inputs.arch }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+  STORE: ghcr.io/youhide/hideos-store
+
+jobs:
+  build:
+    name: ${{ inputs.what }} for ${{ inputs.arch }}
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 355
+    steps:
+      # The whole history: an image's version is the number of commits.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Room on the disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache /usr/local/share/boost \
+            /usr/share/swift
+          docker image prune --all --force > /dev/null
+          df -h /
+
+      - run: cargo xtask builder build
+
+      # The registry's credentials, for skopeo in the builder: the run's own
+      # token, which ends with it. In the checkout, which is /src there.
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p target
+          umask 077
+          printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' \
+            "$(printf '%s:%s' "$GITHUB_ACTOR" "$TOKEN" | base64 -w0)" \
+            > target/.ghcr-auth.json
+
+      # Something in the registry, so that asking it for a package that is
+      # not there is answered with "not there" and not with "forbidden"; and
+      # read back without signing in, which only a public package allows.
+      - name: The registry is there, and public
+        run: |
+          mkdir -p target/marker
+          echo "Finished packages of hideOS's build. See docs/HIDEFORGE.md." \
+            > target/marker/README
+          printf 'FROM scratch\nLABEL org.opencontainers.image.source=https://github.com/%s\nCOPY README /\n' \
+            "$GITHUB_REPOSITORY" > target/marker/Containerfile
+          docker build --quiet --tag "$STORE:marker" \
+            --file target/marker/Containerfile target/marker
+          DOCKER_CONFIG="$PWD/target/docker" && export DOCKER_CONFIG
+          mkdir -p "$DOCKER_CONFIG"
+          cp target/.ghcr-auth.json "$DOCKER_CONFIG/config.json"
+          docker push --quiet "$STORE:marker"
+          rm -r "$DOCKER_CONFIG"
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:${STORE#ghcr.io/}:pull" | jq -r .token)
+          curl -fsS -o /dev/null -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json" \
+            "https://ghcr.io/v2/${STORE#ghcr.io/}/manifests/marker" || {
+              echo "::error::$STORE is not public: make it so in its settings, then start this again"
+              exit 1
+            }
+
+      # A builder image made on another machine has another ID, and the
+      # `host` recipes hash it: the builder's definition stands for it, so
+      # that the next run finds what this one published.
+      #
+      # Stopped before GitHub stops the job, to end with what was built.
+      - name: Build
+        env:
+          ARCH: ${{ inputs.arch }}
+          WHAT: ${{ inputs.what }}
+          HIDEFORGE_REMOTE_PUSH: "1"
+          REGISTRY_AUTH_FILE: /src/target/.ghcr-auth.json
+        run: |
+          HIDEFORGE_REMOTE="docker://$STORE"
+          HIDEFORGE_HOST_ID="containerfile-$(sha256sum tools/builder/Containerfile | cut -c1-32)-$ARCH"
+          export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
+          case "$WHAT" in
+            toolchain) set -- cargo xtask forge -- build toolchain ;;
+            *) set -- cargo xtask image --arch "$ARCH" --edition "$WHAT" ;;
+          esac
+          status=0
+          timeout --signal=TERM 325m "$@" || status=$?
+          # The build is in the builder; stopping xtask does not stop it.
+          docker ps --quiet | xargs --no-run-if-empty docker kill > /dev/null
+          df -h /
+          if [ "$status" = 124 ]; then
+            echo "::warning::Out of time. What is finished is published: start it again to go on."
+          fi
+          exit "$status"
+
+      # What failed, whole: hideforge shows its last 40 lines.
+      - name: The failed package's log
+        if: failure()
+        run: |
+          docker run --rm --volume hideos-work:/work hideos-builder:dev \
+            sh -c 'log=$(ls -t /work/logs/*.log | head -n 1); echo "$log"; tail -n 400 "$log"' || true
+
+      - name: Boot it
+        if: inputs.what == 'minimal'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf
+          cargo xtask boot --arch "$ARCH" --test
+        env:
+          ARCH: ${{ inputs.arch }}
+
+      - name: Sign out
+        if: always()
+        run: sudo rm -f target/.ghcr-auth.json

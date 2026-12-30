@@ -237,22 +237,18 @@ installer adds and each update brings along. aarch64 remains.
   - [x] Updates bring each extension's build for the image they bring,
         and wait while it is missing — `cargo xtask registry-test`.
 - [ ] aarch64 images published and booting in QEMU's UEFI `virt` machine.
-      Nothing has been built for it yet: the recipes take `$ARCH`, and none
-      has been tried. **Open: where to build it.** The bootstrap runs what it
-      builds, so it wants an arm64 Linux host. The only time known is
-      x86_64's: about two hours for the bootstrap on a 2018 laptop, most of a
-      day for the first Workstation. The options:
-  - an arm64 computer of one's own, with Linux or a Linux virtual machine:
-    no running cost; a first build takes the machine for a day or more, and
-    about 100 GB of its disk;
-  - an arm64 server rented by the hour: the same time, paid for, and again
-    for each full rebuild unless its store is kept;
-  - GitHub's arm64 runners: a job there has a time limit and a small disk,
-    which the build does not fit without being cut into parts that hand
-    their store on, and it is a new workflow;
-  - emulation on x86_64: nothing to buy, and days for the compilers alone;
-  - cross-compiling the bootstrap's later stages: work on hideforge and on
-    every recipe that runs what it built, before the first image.
+      The bootstrap runs what it builds, so it is built on arm64: on
+      GitHub's standard arm64 machines, free for a public repository, with
+      every finished package in a registry (`.github/workflows/build.yml`,
+      docs/HIDEFORGE.md). Not on a rented server, which costs money, and not
+      by emulation, which takes days for the compilers alone.
+  - [ ] The toolchain, built there.
+  - [ ] Minimal, booting in QEMU. Its kernel boots there, cross-compiled
+        from the recipe's configuration with a small init, on a machine
+        whose only console is virtio's.
+  - [ ] Minimal in hideCore on an Apple silicon Mac: the console is `hvc0`.
+  - [ ] Workstation, its installer, and the build tree NVIDIA's modules
+        need, which the kernel's recipe keeps for x86_64 only.
 
 ## H7 — Install and recover
 

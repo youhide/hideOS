@@ -281,6 +281,39 @@ impl Image {
     }
 }
 
+/// A recipe's output as an OCI image of one layer: see `remote`.
+pub fn pack_output(
+    output: &Path,
+    oci: &Path,
+    tag: &str,
+    arch: hideforge_recipe::Arch,
+) -> Result<()> {
+    // The directory itself: an output with nothing in it is one too.
+    Image::create(oci, tag, arch)?.push_layer(output, &[".".to_owned()], "a recipe's output")
+}
+
+/// What `pack_output` packed, into the empty directory `into`.
+pub fn unpack_output(oci: &Path, tag: &str, into: &Path) -> Result<()> {
+    let dir = Dir::open_ambient_dir(oci, ambient_authority())
+        .with_context(|| format!("opening {}", oci.display()))?;
+    let manifest = OciDir::open(dir)?
+        .find_manifest_with_tag(tag)?
+        .ok_or_else(|| anyhow!("{} has no `{tag}`", oci.display()))?;
+    let [layer] = manifest.layers().as_slice() else {
+        bail!("not a recipe's output: {} layers", manifest.layers().len());
+    };
+    run(Command::new("tar")
+        .args(["--extract", "--numeric-owner", "--same-owner"])
+        .args(["--same-permissions", "--xattrs", "--xattrs-include=*"])
+        .arg("--file")
+        .arg(
+            oci.join("blobs")
+                .join(layer.digest().to_string().replace(':', "/")),
+        )
+        .arg("--directory")
+        .arg(into))
+}
+
 /// The payload `hide install` takes, from a finished image: `image`, an OCI
 /// layout and its tag, as `skopeo copy docker://… oci:DIR:TAG` leaves a
 /// published one. For a disk of what is published, without building it.
