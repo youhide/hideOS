@@ -223,7 +223,8 @@ update settings and `hide shell` working — `cargo xtask setup-test` and
 ## H6 — NVIDIA and aarch64
 
 **In progress.** NVIDIA is done: its driver is a signed extension that the
-installer adds and each update brings along. aarch64 remains.
+installer adds and each update brings along. Workstation for aarch64 is
+published on the edge channel; Minimal and Apple silicon remain.
 
 - [x] System extension format, signing and merging; `hide ext`:
       composefs images signed over their digest, merged over /usr by
@@ -247,9 +248,13 @@ installer adds and each update brings along. aarch64 remains.
         cuts included, with extensions, a registry and an encrypted disk —
         nine of `cargo xtask`'s tests, run by the same workflow. Without
         Secure Boot: there is no such firmware for aarch64 in the builder.
-  - [ ] Minimal in hideCore on an Apple silicon Mac: the console is `hvc0`.
-  - [ ] Workstation, its installer, and the build tree NVIDIA's modules
-        need, which the kernel's recipe keeps for x86_64 only.
+  - [x] Workstation and its installer: installed with nothing typed, set up,
+        and used, with hideCore's containers in it — desktop-test, setup-test,
+        host-install-test and installer-test, by the same workflow. Not
+        suspend: nothing would wake QEMU's machine.
+- [ ] Workstation in hideCore on an Apple silicon Mac: the console is `hvc0`.
+- [ ] The build tree NVIDIA's modules need on aarch64, which the kernel's
+      recipe keeps for x86_64 only.
 
 ## H7 — Install and recover
 

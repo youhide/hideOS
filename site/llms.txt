@@ -30,12 +30,14 @@ Updates and an update applet, all in hideOS's Dracula theme, and sets itself up 
 the first start as a Mac does: language, keyboard, Wi-Fi, time zone, the
 account, the disk's passphrase and a recovery key. It installs beside
 Windows, and NVIDIA's driver is a signed extension that each update brings
-along. Not yet for daily use. The x86_64 images of both editions are public on
+along. Not yet for daily use. The images of both editions for x86_64, and of Workstation for aarch64, are public on
 ghcr.io/youhide/hideos, and an installed hideOS updates from them; an
 installer of the Workstation for x86_64 virtual machines is at
-https://github.com/youhide/hideOS/releases/tag/installer-edge-132,
-from the edge channel, not signed yet and without NVIDIA's driver.
-aarch64 images are still to come.
+https://github.com/youhide/hideOS/releases/tag/installer-edge-140,
+and for aarch64 ones at
+https://github.com/youhide/hideOS/releases/tag/installer-edge-168,
+from the edge channel, not signed yet and without NVIDIA's driver. aarch64 is
+on the edge channel alone, and has been tried in QEMU, not yet on Apple silicon.
 
 Facts that are easy to get wrong:
 

@@ -9,8 +9,12 @@ and ["Recovery"](../../ARCHITECTURE.md#recovery). All of it is exercised by
 ## In a virtual machine
 
 The Workstation's installer is a download, from the edge channel:
-[installer-workstation-x86_64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-132).
-It wants x86_64, UEFI with Secure Boot off, 4 GiB of memory, and an empty
+[installer-workstation-x86_64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-140)
+for x86_64, and
+[installer-workstation-aarch64-vm.img.zst](https://github.com/youhide/hideOS/releases/tag/installer-edge-168)
+for ARM, Apple silicon included. The rest of this is the x86_64 one; the
+other wants the same, as [below](#on-arm).
+It wants UEFI with Secure Boot off, 4 GiB of memory, and an empty
 disk of 32 GB or more **before** it on the virtio bus. With QEMU and OVMF,
 as Debian and Ubuntu install them:
 
@@ -39,6 +43,31 @@ first-boot setup.
   has its sizes and SHA-256: that says the download is complete, not who
   made it.
 - NVIDIA's driver is not in it.
+
+### On ARM
+
+The virtual machine is QEMU's `virt`, with the firmware Debian and Ubuntu
+have in `qemu-efi-aarch64`. On a Mac `-accel hvf` takes the place of
+`-accel kvm`.
+
+```sh
+zstd -d installer-workstation-aarch64-vm.img.zst
+qemu-img create -f qcow2 hideos.qcow2 64G
+cp /usr/share/AAVMF/AAVMF_VARS.fd hideos.vars
+
+qemu-system-aarch64 -M virt -accel kvm -cpu host -smp 4 -m 4G \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd \
+    -drive if=pflash,format=raw,unit=1,file=hideos.vars \
+    -device virtio-blk-pci,drive=disk -drive if=none,id=disk,format=qcow2,file=hideos.qcow2 \
+    -device virtio-blk-pci,drive=medium \
+    -drive if=none,id=medium,format=raw,readonly=on,file=installer-workstation-aarch64-vm.img \
+    -device virtio-gpu-pci -device qemu-xhci -device usb-kbd -device usb-tablet \
+    -nic user,model=virtio-net-pci -serial none
+```
+
+There is no Secure Boot and no NVIDIA driver on ARM. Its
+[manifest](https://youhide.github.io/hideOS/installer/edge/workstation-aarch64.json)
+is beside the other.
 
 ## The installer medium
 
