@@ -83,7 +83,8 @@ after `/proc` is mounted, not when `--swap` is parsed.
 Every UKI hideforge makes ends its command line with `console=tty0`, so
 `/dev/console` — where hidestage asks for the passphrase, the installer
 asks its questions and Minimal's shell runs — is the screen. The kernel
-writes to the serial port too. Test builds (everything `cargo xtask`
+writes its errors to the serial port and to a virtio console, `hvc0`, too;
+what hidestage and oxinit say is on `/dev/console` alone. Test builds (everything `cargo xtask`
 builds) append `console=ttyS0`, which makes the serial port the console, so
 the tests can read and type on it.
 
