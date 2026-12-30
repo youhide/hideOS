@@ -116,16 +116,17 @@ jobs:
           HIDEFORGE_HOST_ID="containerfile-$(sha256sum tools/builder/Containerfile | cut -c1-32)-$ARCH"
           export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
           case "$WHAT" in
-            toolchain) image= ;;
-            *) image=yes ;;
+            toolchain) image= packages=toolchain ;;
+            # What `image` puts beside the system itself, too.
+            *) image=yes packages="$WHAT linux hidestage hideboot" ;;
           esac
           # Past a failure, on to whatever does not need what failed: a run
           # shows every package that does not build, not only the first.
           status=0
           timeout --signal=TERM 325m sh -ec '
-            cargo xtask forge -- build "$0" --keep-going
-            if [ -n "$3" ]; then cargo xtask image --arch "$1" --edition "$2"; fi
-          ' "$WHAT" "$ARCH" "$WHAT" "$image" || status=$?
+            cargo xtask forge -- build --keep-going $1
+            if [ -n "$2" ]; then cargo xtask image --arch "$ARCH" --edition "$WHAT"; fi
+          ' build "$packages" "$image" || status=$?
           # The build is in the builder; stopping xtask does not stop it.
           docker ps --quiet | xargs --no-run-if-empty docker kill > /dev/null
           df -h /
