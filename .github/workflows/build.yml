@@ -23,12 +23,12 @@ on:
       what:
         description: What to build
         type: choice
-        options: [toolchain, minimal]
+        options: [toolchain, minimal, workstation]
         default: toolchain
 
-# One at a time for an architecture: two would build the same packages.
+# One at a time of a kind: two would build the same packages.
 concurrency:
-  group: build-${{ inputs.arch }}
+  group: build-${{ inputs.arch }}-${{ inputs.what }}
   cancel-in-progress: false
 
 permissions:
@@ -116,15 +116,19 @@ jobs:
           export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
           case "$WHAT" in
             toolchain) image= packages=toolchain ;;
-            # What `image` puts beside the system itself, too.
-            *) image=yes packages="$WHAT linux hidestage hideboot" ;;
+            # What `image` puts beside the system itself, too; and Minimal,
+            # which is what installs the Workstation.
+            minimal) image=minimal packages="minimal linux hidestage hideboot" ;;
+            workstation)
+              image="minimal workstation"
+              packages="workstation minimal linux hidestage hideboot" ;;
           esac
           # Past a failure, on to whatever does not need what failed: a run
           # shows every package that does not build, not only the first.
           status=0
           timeout --signal=TERM 325m sh -ec '
             cargo xtask forge -- build --keep-going $1
-            if [ -n "$2" ]; then cargo xtask image --arch "$ARCH" --edition "$WHAT"; fi
+            for edition in $2; do cargo xtask image --arch "$ARCH" --edition "$edition"; done
           ' build "$packages" "$image" || status=$?
           # The build is in the builder; stopping xtask does not stop it.
           docker ps --quiet | xargs --no-run-if-empty docker kill > /dev/null
@@ -147,9 +151,10 @@ jobs:
       # all that is wrong. They build what they test, so they ask for the
       # packages exactly as the build did.
       - name: Test it
-        if: inputs.what == 'minimal'
+        if: inputs.what != 'toolchain'
         env:
           ARCH: ${{ inputs.arch }}
+          WHAT: ${{ inputs.what }}
           HIDEFORGE_REMOTE_PUSH: "1"
           REGISTRY_AUTH_FILE: /src/target/.ghcr-auth.json
         run: |
@@ -174,26 +179,32 @@ jobs:
             echo "$result  $name ($((SECONDS - started)) s)" | tee -a target/logs/tests.txt
           }
           set -o pipefail
-          try boot-from-memory boot --test
-          try install install
-          try boot-from-disk boot --disk --test
-          try net-test net-test
-          try installer-test installer-test
-          try sysext-test sysext-test
-          try crypt-test crypt-test
-          try registry-test registry-test
-          try update-test update-test
+          if [ "$WHAT" = workstation ]; then
+            try desktop-test desktop-test
+            try host-install-test host-install-test
+          else
+            try boot-from-memory boot --test
+            try install install
+            try boot-from-disk boot --disk --test
+            try net-test net-test
+            try installer-test installer-test
+            try sysext-test sysext-test
+            try crypt-test crypt-test
+            try registry-test registry-test
+            try update-test update-test
+          fi
           cat target/logs/tests.txt
           [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
 
       - name: Keep the logs
-        if: always() && inputs.what == 'minimal'
+        if: always() && inputs.what != 'toolchain'
         uses: actions/upload-artifact@v4
         with:
-          name: logs-${{ inputs.arch }}
+          name: logs-${{ inputs.what }}-${{ inputs.arch }}
           path: |
             target/logs
             target/images/**/*.log
+            target/images/**/*.png
           retention-days: 14
           if-no-files-found: ignore
 

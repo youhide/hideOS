@@ -3194,7 +3194,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         "BOOTX64.EFI"
     };
     // The payload image's extensions, built for it, in one tar.
-    let extensions = if bare || extensions_of(edition).is_empty() {
+    let extensions = if bare || extensions_of(edition, arch.name).is_empty() {
         None
     } else {
         let dir = image_dir(edition, arch)?;
@@ -3202,7 +3202,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         let digest = digest.trim().trim_start_matches("sha256:").to_owned();
         let stage = dir.join("installer-extensions");
         let _ = fs::remove_dir_all(&stage);
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             build_sysext(
                 arch,
                 name,
@@ -3217,7 +3217,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         let archive = dir.join("installer-extensions.tar");
         let mut tar = Command::new("tar");
         tar.arg("-cf").arg(&archive).arg("-C").arg(&stage);
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             tar.arg(format!("{name}.sysext.oci.tar"));
         }
         run(&mut tar)?;
@@ -6073,7 +6073,7 @@ fn publish(args: &[String]) -> Result<(), String> {
     // already, for this very image: `--prepare` does this part alone, on
     // the machine with the build store, and the push can then happen
     // where the registry's credentials are.
-    for name in extensions_of(edition) {
+    for name in extensions_of(edition, arch.name) {
         let out = dir.join("sysext").join(name);
         let stamp = out.join("built-for");
         let built = fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == digest)
@@ -6120,7 +6120,7 @@ fn publish(args: &[String]) -> Result<(), String> {
     // The image's extensions first: an update to the image fetches them,
     // and waits while one is missing.
     let result = (|| {
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             push(
                 &dir.join("sysext")
                     .join(name)
@@ -6256,7 +6256,8 @@ fn promote(args: &[String]) -> Result<(), String> {
         if system_hex.len() != 64 {
             return Err(format!("{source}'s system digest is `{system}`"));
         }
-        for name in extensions_of(edition) {
+        // The one architecture published, as `publish` has it.
+        for name in extensions_of(edition, "x86_64") {
             let tag = format!("{repository}:ext-{name}-{system_hex}");
             skopeo(&["inspect", "--format", "{{.Digest}}", &tag]).map_err(|_| {
                 format!("{source} boots {system}, and its {name} extension is not published: {tag}")
@@ -6282,10 +6283,11 @@ fn json_string(json: &str, key: &str) -> Option<String> {
 }
 
 /// The system extensions hideOS publishes for each of an edition's
-/// images: NVIDIA's driver for the Workstation, whose display it is.
-fn extensions_of(edition: Edition) -> &'static [&'static str] {
-    match edition.name {
-        "workstation" => &["nvidia"],
+/// images: NVIDIA's driver for the Workstation, whose display it is. For
+/// x86_64 alone, whose kernel's build tree the `linux` recipe keeps.
+fn extensions_of(edition: Edition, arch: &str) -> &'static [&'static str] {
+    match (edition.name, arch) {
+        ("workstation", "x86_64") => &["nvidia"],
         _ => &[],
     }
 }
