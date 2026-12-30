@@ -58,6 +58,8 @@ pub fn device_kind(path: &str) -> Option<DeviceKind> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
     Send(ClientId, Reply),
+    /// Several, in one write: they arrive together or not at all.
+    SendTogether(ClientId, Vec<Reply>),
     /// Make an open device usable again: DRM master. Evdev and hidraw
     /// devices are not reactivated — revoked, they are reopened.
     Activate(ClientId, i32),
@@ -173,8 +175,21 @@ impl Seat {
             },
         );
         self.joined.push(client);
-        effects.push(Effect::Send(client, Reply::SeatOpened("seat0".to_owned())));
+        let opened = Reply::SeatOpened("seat0".to_owned());
         self.enable(client, &mut effects);
+        // The seat and the word that it may be used, in one message once the
+        // VT is ready: a compositor looks for the second as soon as it has
+        // the first, only once, and starts with no screen when it is not
+        // there yet.
+        if effects.last() == Some(&Effect::Send(client, Reply::EnableSeat)) {
+            effects.pop();
+            effects.push(Effect::SendTogether(
+                client,
+                vec![opened, Reply::EnableSeat],
+            ));
+        } else {
+            effects.push(Effect::Send(client, opened));
+        }
         effects
     }
 
@@ -397,9 +412,10 @@ mod tests {
     fn sends(effects: &[Effect], client: ClientId) -> Vec<Reply> {
         effects
             .iter()
-            .filter_map(|e| match e {
-                Effect::Send(c, reply) if *c == client => Some(reply.clone()),
-                _ => None,
+            .flat_map(|e| match e {
+                Effect::Send(c, reply) if *c == client => vec![reply.clone()],
+                Effect::SendTogether(c, replies) if *c == client => replies.clone(),
+                _ => Vec::new(),
             })
             .collect()
     }
@@ -428,9 +444,11 @@ mod tests {
         assert_eq!(
             effects,
             vec![
-                Effect::Send(1, Reply::SeatOpened("seat0".into())),
                 Effect::OpenVt(1),
-                Effect::Send(1, Reply::EnableSeat),
+                Effect::SendTogether(
+                    1,
+                    vec![Reply::SeatOpened("seat0".into()), Reply::EnableSeat]
+                ),
             ]
         );
         assert_eq!(seat.active(), Some(1));
@@ -526,7 +544,7 @@ mod tests {
         seat.vt_acquire(2);
         // On VT 2 a second compositor joins and gets the seat.
         let effects = seat.open_seat(2, 2);
-        assert!(effects.contains(&Effect::Send(2, Reply::EnableSeat)));
+        assert!(sends(&effects, 2).contains(&Reply::EnableSeat));
         assert_eq!(seat.active(), Some(2));
         // An inactive client may not switch.
         assert_eq!(
@@ -550,7 +568,7 @@ mod tests {
         assert_eq!(seat.active(), None);
         // The next compositor on that VT — the session after the greeter.
         let effects = seat.open_seat(2, 1);
-        assert!(effects.contains(&Effect::Send(2, Reply::EnableSeat)));
+        assert!(sends(&effects, 2).contains(&Reply::EnableSeat));
         assert_eq!(
             seat.close_seat(2, true).last(),
             Some(&Effect::Send(2, Reply::SeatClosed))
