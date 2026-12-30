@@ -6,7 +6,8 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::UNIX_EPOCH;
+use std::thread;
+use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use hideforge_recipe::{Arch, Entry, Vendor};
@@ -399,9 +400,26 @@ fn vendor_cargo_git(layout: &Layout, src: &Path, inside: &str, git: usize) -> Re
 
 /// Downloads the first of `urls` that answers to `path`, keeping it only if
 /// its SHA-256 is `sha256`.
+///
+/// A site under load, or one that takes the builder for a crawler, answers
+/// with a page and a status of success. That is no answer, so it is asked
+/// again a little later. Any other content that is not the one expected ends
+/// the download: the file was changed, and that is for a person to look at.
 fn download(urls: &[String], path: &Path, sha256: &str) -> Result<()> {
+    const PAUSES: [u64; 3] = [0, 30, 90];
     let partial = path.with_extension(format!("part-{}", crate::layout::run_id()));
-    for url in urls {
+    let tries = PAUSES
+        .iter()
+        .flat_map(|pause| urls.iter().map(move |url| (*pause, url)));
+    let mut paged = Vec::new();
+    for (pause, url) in tries {
+        // The second time around, only those that sent a page.
+        if pause > 0 {
+            if !paged.contains(&url) {
+                continue;
+            }
+            thread::sleep(Duration::from_secs(pause));
+        }
         eprintln!("  fetch {url}");
         let status = Command::new("curl")
             .args(["--fail", "--location", "--silent", "--show-error"])
@@ -417,6 +435,12 @@ fn download(urls: &[String], path: &Path, sha256: &str) -> Result<()> {
             continue;
         }
         let actual = sha256_file(&partial)?;
+        if actual != sha256 && is_a_page(&partial)? {
+            let _ = fs::remove_file(&partial);
+            eprintln!("  page    {url}: a web page came, not the file");
+            paged.push(url);
+            continue;
+        }
         if actual != sha256 {
             let _ = fs::remove_file(&partial);
             bail!("{url}: SHA-256 mismatch\n  expected   {sha256}\n  download is {actual}");
@@ -425,6 +449,17 @@ fn download(urls: &[String], path: &Path, sha256: &str) -> Result<()> {
         return Ok(());
     }
     bail!("download failed from every URL: {}", urls.join(", "))
+}
+
+/// Whether what is in the file is a web page.
+fn is_a_page(path: &Path) -> Result<bool> {
+    let mut start = Vec::new();
+    File::open(path)
+        .with_context(|| path.display().to_string())?
+        .take(512)
+        .read_to_end(&mut start)?;
+    let start = String::from_utf8_lossy(&start).trim_start().to_lowercase();
+    Ok(start.starts_with("<!doctype html") || start.starts_with("<html"))
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
@@ -483,6 +518,22 @@ fn newest_mtime(dir: &Path, skip: &[PathBuf]) -> io::Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_web_page_is_told_from_a_file() {
+        let path = std::env::temp_dir().join(format!("hideforge-page-{}", std::process::id()));
+        for (content, page) in [
+            (&b"<!doctype html><html lang=\"en\">"[..], true),
+            (b"\n<HTML>", true),
+            (b"BZh91AY&SY", false),
+            (b"<?xml version=\"1.0\"?>", false),
+            (b"", false),
+        ] {
+            fs::write(&path, content).unwrap();
+            assert_eq!(is_a_page(&path).unwrap(), page);
+        }
+        fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn the_epoch_is_the_newest_file_not_a_directory_or_a_copy() {
