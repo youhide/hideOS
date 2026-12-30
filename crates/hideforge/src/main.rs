@@ -35,6 +35,9 @@
 //!                         CONSOLE, tty0 or hvc0, instead of the serial port
 //! ```
 //!
+//! With `HIDEFORGE_REMOTE` set, what is built is also looked for in a
+//! registry first, and published to it: see `remote`.
+//!
 //! Building needs Linux, root and a writable work directory, which is what the
 //! builder container provides: `cargo xtask forge -- build NAME`.
 
@@ -51,6 +54,8 @@ mod layout;
 mod output;
 #[cfg(target_os = "linux")]
 mod payload;
+#[cfg(target_os = "linux")]
+mod remote;
 #[cfg(target_os = "linux")]
 mod sandbox;
 mod stamp;
@@ -223,6 +228,7 @@ fn run(args: &[String]) -> Result<i32> {
                 &context,
                 &hashes,
                 &order,
+                &targets,
                 BuildOptions {
                     keep_failed: flag("--keep-failed"),
                     keep_going: flag("--keep-going"),
@@ -246,6 +252,7 @@ fn run(args: &[String]) -> Result<i32> {
                 &context,
                 &hashes,
                 &order,
+                &targets,
                 BuildOptions::default(),
             )?;
             image::sysext(
@@ -300,6 +307,7 @@ fn run(args: &[String]) -> Result<i32> {
                 &context,
                 &hashes,
                 &order,
+                &targets,
                 BuildOptions::default(),
             )?;
             let outputs = image::Outputs {
@@ -406,6 +414,7 @@ fn build(
     _: &HashContext,
     _: &BTreeMap<String, InputHash>,
     _: &[String],
+    _: &[&str],
     _: BuildOptions,
 ) -> Result<()> {
     bail!("building needs Linux; run it in the builder: cargo xtask forge -- build NAME")
@@ -418,12 +427,31 @@ fn build(
     context: &HashContext,
     hashes: &BTreeMap<String, InputHash>,
     order: &[String],
+    targets: &[&str],
     options: BuildOptions,
 ) -> Result<()> {
     let exe = sandbox::ExeCopy::new(layout.exe_copy())?;
+    let remote = remote::Remote::from_env();
+    // Without a remote nothing is planned: every recipe is built or cached.
+    let plan = match &remote {
+        Some(remote) => Some(remote_plan(set, layout, hashes, order, targets, remote)?),
+        None => None,
+    };
     // Failed, or not built because something they need failed.
     let mut failed: Vec<String> = Vec::new();
     for name in order {
+        let pull = match (&plan, &remote) {
+            (Some(plan), Some(remote)) => match plan.get(name) {
+                None => continue,
+                Some(remote::Step::Pull) => Some(remote),
+                Some(_) => None,
+            },
+            _ => None,
+        };
+        if let Some(remote) = pull {
+            take(set, layout, hashes, name, remote)?;
+            continue;
+        }
         if options.keep_going {
             let inputs = set.sandbox_inputs(name)?;
             if let Some(cause) = failed.iter().find(|f| inputs.contains(*f)) {
@@ -440,6 +468,7 @@ fn build(
             name,
             options.keep_failed,
             &exe,
+            remote.as_ref().filter(|r| r.pushes()),
         ) {
             if !options.keep_going {
                 return Err(error);
@@ -458,7 +487,102 @@ fn build(
     Ok(())
 }
 
+/// What of `order` is in the store, is published, or has to be built.
 #[cfg(target_os = "linux")]
+fn remote_plan(
+    set: &RecipeSet,
+    layout: &Layout,
+    hashes: &BTreeMap<String, InputHash>,
+    order: &[String],
+    targets: &[&str],
+    remote: &remote::Remote,
+) -> Result<BTreeMap<String, remote::Step>> {
+    let mut store_names = BTreeMap::new();
+    for name in order {
+        let hash = hashes
+            .get(name)
+            .ok_or_else(|| anyhow!("no hash for {name}"))?;
+        store_names.insert(
+            name.as_str(),
+            layout::store_name(hash, &set.get(name)?.recipe),
+        );
+    }
+    // The first question the registry did not answer ends the run.
+    let mut unanswered = None;
+    let plan = remote::plan(
+        set,
+        order,
+        targets,
+        |name| {
+            store_names
+                .get(name)
+                .is_some_and(|s| layout.store().join(s).is_dir())
+        },
+        |name| {
+            if unanswered.is_some() {
+                return true;
+            }
+            let Some(store_name) = store_names.get(name) else {
+                return false;
+            };
+            remote.has(store_name).unwrap_or_else(|error| {
+                unanswered = Some(error);
+                true
+            })
+        },
+    )?;
+    if let Some(error) = unanswered {
+        return Err(error);
+    }
+    let count = |step| plan.values().filter(|s| **s == step).count();
+    println!(
+        "  plan    {} to build, {} to download, {} here, {} not needed",
+        count(remote::Step::Build),
+        count(remote::Step::Pull),
+        count(remote::Step::Local),
+        order.len() - plan.len(),
+    );
+    Ok(plan)
+}
+
+/// Puts a published output into the store.
+#[cfg(target_os = "linux")]
+fn take(
+    set: &RecipeSet,
+    layout: &Layout,
+    hashes: &BTreeMap<String, InputHash>,
+    name: &str,
+    remote: &remote::Remote,
+) -> Result<()> {
+    use std::fs;
+
+    let recipe = &set.get(name)?.recipe;
+    let hash = hashes
+        .get(name)
+        .ok_or_else(|| anyhow!("no hash for {name}"))?;
+    let output = layout.output(hash, recipe);
+    let store_name = layout::store_name(hash, recipe);
+    let _lock = layout.lock(&store_name)?;
+    if output.is_dir() {
+        return Ok(());
+    }
+    // As a build does it: under another name, and renamed when complete.
+    let base = layout.build(hash).base().to_owned();
+    if base.exists() {
+        fs::remove_dir_all(&base)?;
+    }
+    let partial = base.join("output");
+    fs::create_dir_all(&partial)?;
+    remote.pull(&store_name, &base.join("oci"), &partial)?;
+    fs::create_dir_all(layout.store())?;
+    fs::rename(&partial, &output)?;
+    fs::remove_dir_all(&base)?;
+    println!("  taken   {store_name}");
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[allow(clippy::too_many_arguments)]
 fn build_one(
     set: &RecipeSet,
     layout: &Layout,
@@ -467,6 +591,7 @@ fn build_one(
     name: &str,
     keep_failed: bool,
     exe: &sandbox::ExeCopy,
+    publish: Option<&remote::Remote>,
 ) -> Result<()> {
     use std::fs;
     use std::time::Instant;
@@ -660,5 +785,15 @@ fn build_one(
         layout::store_name(hash, recipe),
         started.elapsed().as_secs_f64()
     );
+    if let Some(remote) = publish {
+        let store_name = layout::store_name(hash, recipe);
+        let started = Instant::now();
+        let scratch = dirs.base().with_extension("oci");
+        remote.push(&store_name, &output, &scratch, context.arch)?;
+        println!(
+            "  publish {store_name} in {:.1}s",
+            started.elapsed().as_secs_f64()
+        );
+    }
     Ok(())
 }

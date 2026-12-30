@@ -248,7 +248,12 @@ and an updated one have the same image for the same build.
 `hide update` takes `oci-archive:` and `oci:` references, which composefs-oci
 reads without skopeo, and registry references. **The registry is GitHub's**:
 `ghcr.io/youhide/hideos`, one tag per edition and channel
-(`workstation-stable`, `minimal-edge`, …). A registry reference is fetched
+(`workstation-stable`, `minimal-edge`, …), with the architecture after it
+anywhere but on x86_64 (`workstation-stable-aarch64`). One tag for both, an
+OCI image index, is the usual way; the machines installed before aarch64
+ask for an image manifest and nothing else, and would stop updating. An
+image for another processor is refused, by its configuration before it is
+fetched and by its kernel before anything commits. A registry reference is fetched
 by `hide`'s own client, in Rust, into an OCI layout under `/var/cache/hide`,
 and pulled from there with the same code as a local image: no skopeo, and
 nothing about verification changes — the digest the signed UKI carries is
@@ -674,7 +679,8 @@ roadmaps stay in step.
   rather than per person, and no way to hand a running manager a variable
   the session sets later, such as `WAYLAND_DISPLAY` — the portals are
   started by the session bus for that reason. `start-cosmic` still sends the
-  session's own output to `~/.local/state/cosmic-session.log`.
+  session's own output to `~/.local/state/cosmic-session.log`, and the
+  compositor's goes to `cosmic-comp.log` beside it.
 - **A boot-complete signal** that hideOS can hang `hide-boot-ok` on. Possibly
   just a target; to be decided there.
 - **Ordering against devices.** A unit that needs a GPU, a network interface or

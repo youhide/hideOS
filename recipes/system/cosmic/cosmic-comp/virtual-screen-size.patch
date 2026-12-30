@@ -1,0 +1,137 @@
+A virtual screen follows its host's window. 1.9.0 looks only at screens that
+come and go: one that stays, and whose host prefers another size since its
+window was resized, keeps the size it started with, in the login screen and
+in the session.
+
+A size chosen in Settings is kept, for as long as the screen has it, until
+the screen's own is chosen again: `mode_chosen` in outputs.ron says so.
+One chosen before this patch is not marked, and is lost once: what is saved
+does not tell it from the size the screen had.
+Physical screens are left alone.
+
+--- a/cosmic-comp-config/src/output/comp.rs
++++ b/cosmic-comp-config/src/output/comp.rs
+@@ -51,6 +51,10 @@
+     pub max_bpc: Option<u32>,
+     #[serde(default)]
+     pub xwayland_primary: bool,
++    /// The user picked `mode` over the one the screen prefers, so a virtual
++    /// screen keeps it when its host's window changes size.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub mode_chosen: bool,
+ }
+ 
+ impl Default for OutputConfig {
+@@ -64,6 +68,7 @@
+             enabled: OutputState::Enabled,
+             max_bpc: None,
+             xwayland_primary: false,
++            mode_chosen: false,
+         }
+     }
+ }
+--- a/src/backend/kms/device.rs
++++ b/src/backend/kms/device.rs
+@@ -302,6 +302,20 @@
+             if let Some(device) = backend.drm_devices.get_mut(&drm_node) {
+                 let changes = device.enumerate_surfaces()?;
+ 
++                // A virtual screen stays connected when its host's window
++                // changes size, and prefers another mode from then on.
++                // `read_outputs` applies it.
++                for (conn, output) in &device.inner.outputs {
++                    if output.is_virtual()
++                        && !changes.added.iter().any(|(c, _)| c == conn)
++                        && !changes.removed.contains(conn)
++                        && let Err(err) =
++                            populate_modes(device.drm.device_mut(), output, *conn, false, (0, 0))
++                    {
++                        warn!(?err, "Failed to refresh the modes of {}", output.name());
++                    }
++                }
++
+                 let mut w = self.common.shell.read().global_space().size.w as u32;
+                 for conn in changes.removed {
+                     // contains conns with updated crtcs, just drop the surface and re-create
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -473,6 +473,7 @@
+                     .get::<RefCell<OutputConfig>>()
+                     .unwrap()
+                     .borrow_mut() = output_config;
++                output.follow_host_mode();
+                 found_outputs.push((output.clone(), enabled));
+             }
+ 
+@@ -541,6 +542,10 @@
+                 }
+             }
+ 
++            for output in &outputs {
++                output.follow_host_mode();
++            }
++
+             // we don't have a config, so lets generate somewhat sane positions
+             let mut w = 0;
+             if !outputs.iter().any(|o| o.config().xwayland_primary) {
+--- a/src/utils/prelude.rs
++++ b/src/utils/prelude.rs
+@@ -21,6 +21,10 @@
+ 
+ pub trait OutputExt {
+     fn is_internal(&self) -> bool;
++    fn is_virtual(&self) -> bool;
++    /// Takes the mode a virtual screen's host asks for, unless the user
++    /// chose another that the screen still has.
++    fn follow_host_mode(&self);
+     fn geometry(&self) -> Rectangle<i32, Global>;
+     fn zoomed_geometry(&self) -> Option<Rectangle<i32, Global>>;
+ 
+@@ -48,6 +52,32 @@
+         name.starts_with("eDP-") || name.starts_with("LVDS-") || name.starts_with("DSI-")
+     }
+ 
++    fn is_virtual(&self) -> bool {
++        self.name().starts_with("Virtual-")
++    }
++
++    fn follow_host_mode(&self) {
++        if !self.is_virtual() {
++            return;
++        }
++        let Some(preferred) = self.preferred_mode() else {
++            return;
++        };
++
++        let mut config = self.config_mut();
++        let listed = self
++            .modes()
++            .iter()
++            .any(|mode| (mode.size.w, mode.size.h) == config.mode.0);
++        if !config.mode_chosen || !listed {
++            config.mode = (
++                (preferred.size.w, preferred.size.h),
++                Some(preferred.refresh as u32),
++            );
++            config.mode_chosen = false;
++        }
++    }
++
+     fn geometry(&self) -> Rectangle<i32, Global> {
+         Rectangle::new(self.current_location(), {
+             self.current_transform()
+--- a/src/wayland/handlers/output_configuration.rs
++++ b/src/wayland/handlers/output_configuration.rs
+@@ -113,9 +113,12 @@
+                         Some(ModeConfiguration::Mode(mode)) => {
+                             current_config.mode =
+                                 ((mode.size.w, mode.size.h), Some(mode.refresh as u32));
++                            current_config.mode_chosen = output.preferred_mode() != Some(*mode);
+                         }
+                         Some(ModeConfiguration::Custom { size, refresh }) => {
+                             current_config.mode = ((size.w, size.h), refresh.map(|x| x as u32));
++                            current_config.mode_chosen =
++                                output.preferred_mode().map(|mode| mode.size) != Some(*size);
+                         }
+                         _ => {}
+                     }

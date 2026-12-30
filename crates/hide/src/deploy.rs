@@ -82,7 +82,7 @@ pub fn update(args: &[String]) -> Result<()> {
     let named = image.is_some();
     let image = match image {
         Some(image) => image,
-        None => channel()?.image(&edition),
+        None => channel()?.image(&edition, hide::architecture::THIS),
     };
     let local = if crate::registry::is_registry(&image) {
         // Asked of what the manifest says before two gigabytes are fetched,
@@ -285,7 +285,11 @@ pub fn status(args: &[String]) -> Result<()> {
 /// os-release say: status reports it, and a status that fails because
 /// update.conf does is no use to anyone.
 fn channel_image() -> Option<String> {
-    Some(channel().ok()?.image(&booted_edition().ok()?))
+    Some(
+        channel()
+            .ok()?
+            .image(&booted_edition().ok()?, hide::architecture::THIS),
+    )
 }
 
 /// Makes the next boot go back: the running deployment is marked out of
@@ -453,6 +457,7 @@ fn pull(image: &str, edition: &str, booted: &str, named: bool) -> Result<Pulled>
         bail!("the image's {uki_name} is not a file");
     };
     let bytes = file_bytes(&repo, file)?;
+    hide::architecture::check_kernel(&bytes, hide::architecture::THIS)?;
     let cmdline = composefs_boot::uki::get_cmdline(&bytes)
         .map_err(|e| anyhow::anyhow!("reading {uki_name}'s command line: {e}"))?;
     let digest = cmdline

@@ -1,0 +1,43 @@
+The session bus is told the display before the first component starts. 1.9.0
+hands the session's environment only to systemd, which hideOS does not run,
+and an autostart entry gave it to the bus once every component was up. By then
+cosmic-launcher may have asked for the portals: xdg-desktop-portal starts
+COSMIC's backend, which finds no display and ends, and it does without that
+backend until the next login. No application is told that the desktop is dark,
+and none gets a file dialog.
+
+cosmic-session's master has the same code.
+
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -174,6 +174,9 @@
+ 	));
+ 	systemd::set_systemd_environment("COSMIC_VERSION", env!("CARGO_PKG_VERSION")).await;
+ 
++	// before anything that asks the bus for a service is started
++	systemd::set_dbus_environment(&env_vars);
++
+ 	#[cfg(feature = "systemd")]
+ 	let _inhibit_fd = if *is_systemd_used() {
+ 		match get_systemd_env().await {
+--- a/src/systemd.rs
++++ b/src/systemd.rs
+@@ -32,6 +32,18 @@
+ 	)
+ }
+ 
++/// Hand the session's environment to the session bus, for the services it
++/// starts, such as the portals. Where systemd runs, it starts them.
++pub fn set_dbus_environment(env_vars: &[(String, String)]) {
++	if *is_systemd_used() {
++		return;
++	}
++	let mut vars = vec!["XDG_CURRENT_DESKTOP".to_owned()];
++	vars.extend(env_vars.iter().map(|(key, value)| format!("{key}={value}")));
++	let args: Vec<&str> = vars.iter().map(String::as_str).collect();
++	run_optional_command("dbus-update-activation-environment", &args)
++}
++
+ pub async fn start_systemd_target() {
+ 	run_optional_command(
+ 		"systemctl",

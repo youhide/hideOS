@@ -11,6 +11,7 @@
 )]
 
 pub mod account;
+pub mod architecture;
 pub mod bootentry;
 pub mod channel;
 pub mod clock;

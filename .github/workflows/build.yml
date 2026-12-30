@@ -2,8 +2,7 @@
 # tab and by nothing else: for aarch64, which has to be built on an arm64
 # machine, because the bootstrap runs what it builds.
 #
-# A machine there has six hours, about 14 GB of disk and no memory of the
-# last one. So hideforge publishes every package to a registry the moment it
+# A machine there has six hours and no memory of the last one. So hideforge publishes every package to a registry the moment it
 # is built, and takes from there what is published: a run that stops, for
 # time or for a failure, costs the package it was in the middle of. Start it
 # again and it goes on. Nothing is passed through the Actions cache.
@@ -24,12 +23,16 @@ on:
       what:
         description: What to build
         type: choice
-        options: [toolchain, minimal]
+        options: [toolchain, minimal, workstation]
         default: toolchain
+      tests:
+        description: Only these tests, by name; empty for all of them
+        type: string
+        default: ""
 
-# One at a time for an architecture: two would build the same packages.
+# One at a time of a kind: two would build the same packages.
 concurrency:
-  group: build-${{ inputs.arch }}
+  group: build-${{ inputs.arch }}-${{ inputs.what }}
   cancel-in-progress: false
 
 permissions:
@@ -116,11 +119,23 @@ jobs:
           HIDEFORGE_HOST_ID="containerfile-$(sha256sum tools/builder/Containerfile | cut -c1-32)-$ARCH"
           export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
           case "$WHAT" in
-            toolchain) set -- cargo xtask forge -- build toolchain ;;
-            *) set -- cargo xtask image --arch "$ARCH" --edition "$WHAT" ;;
+            toolchain) image= packages=toolchain ;;
+            # What `image` puts beside the system itself, too; and Minimal,
+            # which is what installs the Workstation.
+            minimal) image=minimal packages="minimal linux hidestage hideboot" ;;
+            workstation)
+              image="minimal workstation"
+              packages="workstation minimal linux hidestage hideboot"
+              # The driver is an extension beside the image, x86_64's alone.
+              [ "$ARCH" != x86_64 ] || packages="$packages nvidia" ;;
           esac
+          # Past a failure, on to whatever does not need what failed: a run
+          # shows every package that does not build, not only the first.
           status=0
-          timeout --signal=TERM 325m "$@" || status=$?
+          timeout --signal=TERM 325m sh -ec '
+            cargo xtask forge -- build --keep-going $1
+            for edition in $2; do cargo xtask image --arch "$ARCH" --edition "$edition"; done
+          ' build "$packages" "$image" || status=$?
           # The build is in the builder; stopping xtask does not stop it.
           docker ps --quiet | xargs --no-run-if-empty docker kill > /dev/null
           df -h /
@@ -136,15 +151,113 @@ jobs:
           docker run --rm --volume hideos-work:/work hideos-builder:dev \
             sh -c 'log=$(ls -t /work/logs/*.log | head -n 1); echo "$log"; tail -n 400 "$log"' || true
 
-      - name: Boot it
-        if: inputs.what == 'minimal'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf
-          cargo xtask boot --arch "$ARCH" --test
+      # From memory first, the smallest proof, and then from a disk: the
+      # firmware, the boot manager, hidestage and the sealed image, which is
+      # how a machine starts. Every test, past one that fails: a run shows
+      # all that is wrong. They build what they test, so they ask for the
+      # packages exactly as the build did.
+      - name: Test it
+        if: inputs.what != 'toolchain'
         env:
           ARCH: ${{ inputs.arch }}
+          WHAT: ${{ inputs.what }}
+          ONLY: ${{ inputs.tests }}
+          HIDEFORGE_REMOTE_PUSH: "1"
+          REGISTRY_AUTH_FILE: /src/target/.ghcr-auth.json
+        run: |
+          HIDEFORGE_REMOTE="docker://$STORE"
+          HIDEFORGE_HOST_ID="containerfile-$(sha256sum tools/builder/Containerfile | cut -c1-32)-$ARCH"
+          export HIDEFORGE_REMOTE HIDEFORGE_HOST_ID
+          sudo apt-get update -qq
+          sudo apt-get install --yes -qq --no-install-recommends swtpm \
+            qemu-system-arm qemu-system-x86 qemu-efi-aarch64 ovmf > /dev/null
+          mkdir -p target/logs
+          failed=
+          try() {
+            name=$1; shift
+            case " ${ONLY:-$name} " in *" $name "*) ;; *) return 0 ;; esac
+            started=$SECONDS
+            echo "::group::$name"
+            if timeout 150m cargo xtask "$@" --arch "$ARCH" 2>&1 | tee "target/logs/test-$name.log"; then
+              result=ok
+            else
+              result=FAILED; failed="$failed $name"
+            fi
+            echo "::endgroup::"
+            echo "$result  $name ($((SECONDS - started)) s)" | tee -a target/logs/tests.txt
+          }
+          set -o pipefail
+          if [ "$WHAT" = workstation ]; then
+            try desktop-test desktop-test
+            try host-install-test host-install-test
+            try setup-test setup-test
+            try installer-test installer-test --edition workstation
+          else
+            try boot-from-memory boot --test
+            try install install
+            try boot-from-disk boot --disk --test
+            try console-test console-test
+            try net-test net-test
+            try installer-test installer-test
+            try sysext-test sysext-test
+            try crypt-test crypt-test
+            try registry-test registry-test
+            try update-test update-test
+          fi
+          cat target/logs/tests.txt
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
+
+      - name: Keep the logs
+        if: always() && inputs.what != 'toolchain'
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ inputs.what }}-${{ inputs.arch }}
+          path: |
+            target/logs
+            target/images/**/*.log
+            target/images/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # What a whole round of tests passed, kept so that it is what gets
+      # published, bit for bit: the medium host-install-test installed from,
+      # and the images. Publishing is done by a person, from these.
+      - name: Pack what was tested
+        id: pack
+        if: inputs.what == 'workstation' && inputs.tests == ''
+        env:
+          ARCH: ${{ inputs.arch }}
+        run: |
+          mkdir -p target/out/images
+          sudo chown -R "$USER" target/images
+          mv "target/images/installer-workstation-$ARCH-vm.img" target/out/
+          tools/pack-installer.sh "target/out/installer-workstation-$ARCH-vm.img" \
+            workstation "$ARCH" "$(git rev-list --count HEAD)" edge
+          rm "target/out/installer-workstation-$ARCH-vm.img"
+          for edition in minimal workstation; do
+            mkdir "target/out/images/$edition-$ARCH"
+            mv "target/images/$edition-$ARCH/image.oci.tar" \
+              "target/images/$edition-$ARCH/image.digest" "target/out/images/$edition-$ARCH/"
+          done
+          ls -lR target/out
+
+      - name: Keep the installer
+        if: steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-workstation-${{ inputs.arch }}
+          path: target/out/installer-*
+          retention-days: 30
+          compression-level: 0
+
+      - name: Keep the images
+        if: steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: images-${{ inputs.arch }}
+          path: target/out/images
+          retention-days: 30
+          compression-level: 0
 
       - name: Sign out
         if: always()

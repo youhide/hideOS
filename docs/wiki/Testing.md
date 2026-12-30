@@ -147,8 +147,10 @@ A machine without a serial port, which these images name as the console and
 most computers do not have: every write to it fails. Minimal boots so, with a
 screen and a keyboard and nothing else to read it by; a line typed on that
 keyboard makes a file and turns the machine off, and a second boot, with a
-serial port, finds the file. x86_64 only: QEMU's aarch64 machine always has
-its port.
+serial port, finds the file. In the file is what the kernel writes to: the
+screen, and the virtio console, the only other thing Apple's hypervisor gives
+a virtual machine. QEMU's aarch64 machine always has its port, so there the
+guest gets a description of the machine that does not name it.
 
 Then the installer on the same machine, with an empty disk: it has to be
 there waiting after two minutes, and to turn the machine off when it is
@@ -169,7 +171,9 @@ seals the key to the TPM; the second boots without asking; with Secure Boot
 turned on, PCR 7 changes, the TPM refuses, it asks, and the passphrase
 still opens it; with no TPM, it asks. **Needs `swtpm` on PATH** (`brew
 install swtpm`), which runs on the host and gives QEMU its TPM. One
-install, four boots; on a Mac the three with a TPM run emulated. ROADMAP H4 records whether the TPM path has been run.
+install, four boots; on a Mac the three with a TPM run emulated. On
+aarch64, the boot with Secure Boot is left out: there is no such firmware
+here yet. ROADMAP H4 records whether the TPM path has been run.
 
 ### `sysext-test`
 
@@ -253,7 +257,11 @@ click; the power button asks rather than powering off, and the machine powers of
 minute, with the session up. A second boot logs in again and checks that
 COSMIC's Suspend action suspends and the clock wakes the machine — last,
 because after QEMU's S3 resume virtio-gpu's commits stall and a session
-can no longer end cleanly. The first Workstation build is most of a day; see
+can no longer end cleanly. Not on aarch64: nothing would wake QEMU's machine
+there. Its pictures,
+`desktop-test*.png` beside the image, wait for the desktop to be drawn and
+still. A session that ends by itself ends the test too, with the session's
+own log. The first Workstation build is most of a day; see
 [[Building]].
 
 With `--keep` its disk stays for `cargo xtask desktop-shell`, which logs in

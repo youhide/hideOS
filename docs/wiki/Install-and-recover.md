@@ -200,7 +200,8 @@ user. A page at a time, as a Mac's Setup Assistant:
    an administrator;
 6. on an encrypted disk: the password becomes the disk's passphrase, a
    recovery key is made and shown once, and the setup key is taken out of
-   the disk and off the ESP.
+   the disk and off the ESP. On a machine without a TPM, as a Mac's virtual
+   machines are, setup says that the password is asked at every start.
 
 hidesetup changes nothing itself. Each page is a call to hideupd's
 `os.hide.Setup1`, which answers only the greeter's user and root, and only

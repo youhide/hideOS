@@ -119,7 +119,7 @@ fn usage() -> &'static str {
                                   step of an update
     net-test [--arch ARCH]        install Minimal and check that its network
                                   comes up: DHCP, DNS, iwd, logs
-    console-test                  boot Minimal on a machine without the serial
+    console-test [--arch ARCH]    boot Minimal on a machine without the serial
                                   port its command line names: the screen has
                                   to be the console
     power-test [--arch ARCH]      install Minimal, suspend it and wake it,
@@ -582,6 +582,17 @@ fn builder_command(runtime: &str, root: &Path, interactive: bool) -> Command {
     {
         command.args(["--env", &format!("HIDEFORGE_HOST_ID={id}")]);
     }
+    // Where hideforge keeps finished outputs, when it is told to: see its
+    // `remote`. The registry's credentials are a path inside the builder.
+    for name in [
+        "HIDEFORGE_REMOTE",
+        "HIDEFORGE_REMOTE_PUSH",
+        "REGISTRY_AUTH_FILE",
+    ] {
+        if env::var_os(name).is_some() {
+            command.args(["--env", name]);
+        }
+    }
     // KVM, where the host has it. Docker Desktop on macOS never does: QEMU
     // inside the builder runs on TCG there, and `firmware-smoke` on the host
     // is the faster path.
@@ -690,7 +701,7 @@ echo "ok    target build: pivoted root, inputs visible, builder gone"
 echo "ok    output is exactly what the build created"
 echo "ok    a later stage replaces and deletes an earlier stage's files"
 
-$F build stage1-target | grep -q cached || fail "a second build should be cached"
+$F build stage1-target | grep cached >/dev/null || fail "a second build should be cached"
 echo "ok    unchanged inputs are not rebuilt"
 
 $F build stage1-replaces 2>&1 | grep -q "replaced inherited /usr/lib/stage1-marker" \
@@ -700,6 +711,21 @@ echo "ok    replacing a file from the same stage is refused"
 $F build stage1-fails 2>&1 | grep -q "exit status: 3" || fail "the script's exit status should be reported"
 ls -d $W/store/*-stage1-fails-1 >/dev/null 2>&1 && fail "a failed build should leave no store path"
 echo "ok    a failed build reports its status and leaves no store path"
+
+export HIDEFORGE_REMOTE=oci:$W/published
+other="$F --work $W/other"
+rm -rf $W/store
+HIDEFORGE_REMOTE_PUSH=1 $F build stage1-target >/dev/null || fail "building and publishing should work"
+$other build stage1-target | grep "0 to build, 1 to download" >/dev/null \
+    || fail "a published output should be downloaded, and nothing it was built from"
+tree() { (cd $1/store/*-stage1-target-1 && find . -printf '%p %m %U %G %T@ %l\n' | sort && find . -type f | sort | xargs sha256sum); }
+[ "$(tree $W)" = "$(tree $W/other)" ] || fail "a downloaded output should be the published one"
+echo "ok    a published output is taken instead of built, without its inputs"
+HIDEFORGE_REMOTE=docker://localhost:1/none $F --work $W/third build stage1-target >/dev/null 2>&1 \
+    && fail "a registry that does not answer should stop the build"
+[ -z "$(ls -A $W/third/store 2>/dev/null)" ] || fail "nothing should be built without the registry's answer"
+echo "ok    a registry that does not answer stops the build"
+unset HIDEFORGE_REMOTE
 
 [ -z "$(ls -A $W/build 2>/dev/null)" ] || fail "build directories left behind: $(ls $W/build)"
 echo "ok    no build directories left behind"
@@ -882,18 +908,27 @@ fn qemu_with(arch: Arch, edition: Edition, no_hvf: bool) -> Command {
     let mut command = Command::new(arch.qemu);
     // A watchdog, which hidestage arms: a guest that hangs resets, and
     // -no-reboot turns the reset into QEMU exiting, as for a panic.
+    command.args(["-device", "i6300esb"]);
     if arch.name == "x86_64" {
-        command.args(["-device", "i6300esb"]);
         // Suspend to RAM, which q35 hides by default.
         command.args(["-global", "ICH9-LPC.disable_s3=0"]);
     }
-    for accel in accelerators(arch)
+    let accels: Vec<&str> = accelerators(arch)
         .into_iter()
         .filter(|a| !(no_hvf && *a == "hvf"))
-    {
+        .collect();
+    for accel in &accels {
         command.args(["-accel", accel]);
     }
-    command.args(arch.machine).args([
+    command.args(arch.machine);
+    // An emulated aarch64 CPU signs pointers with the architecture's own
+    // cipher unless told not to, and the kernel does it in every function:
+    // a boot in 4.9 s instead of 8.6 s. QEMU's emulation alone has the
+    // property, and refuses it with KVM or hvf.
+    if arch.name == "aarch64" && accels == ["tcg"] {
+        command.args(["-cpu", "max,pauth-impdef=on"]);
+    }
+    command.args([
         "-m",
         edition.memory,
         "-smp",
@@ -1401,12 +1436,17 @@ impl Swtpm {
         Ok(Swtpm { child, socket })
     }
 
-    fn attach(&self, command: &mut Command) {
+    fn attach(&self, arch: Arch, command: &mut Command) {
+        // On x86 the TPM is on the ISA bus; `virt` has it on its own.
+        let device = match arch.name {
+            "aarch64" => "tpm-tis-device,tpmdev=tpm0",
+            _ => "tpm-tis,tpmdev=tpm0",
+        };
         command
             .arg("-chardev")
             .arg(format!("socket,id=chrtpm,path={}", self.socket.display()))
             .args(["-tpmdev", "emulator,id=tpm0,chardev=chrtpm"])
-            .args(["-device", "tpm-tis,tpmdev=tpm0"]);
+            .args(["-device", device]);
     }
 }
 
@@ -1444,7 +1484,7 @@ impl Guest {
             .arg(format!("if=virtio,format=raw,file={}", disk.display()));
         let swtpm = tpm.map(Swtpm::start).transpose()?;
         if let Some(swtpm) = &swtpm {
-            swtpm.attach(&mut command);
+            swtpm.attach(arch, &mut command);
         }
         let mut guest = Guest::spawn(arch, command)?;
         guest.tpm = swtpm;
@@ -1794,6 +1834,85 @@ fn log_in(guest: &mut Guest, socket: &Path) -> Result<(), String> {
     Err("the greeter never let the person in".to_owned())
 }
 
+/// That the session `log_in` saw begin is still there a little later, or
+/// what it left behind: its own log, and what the kernel saw die. Without a
+/// session every check after this fails, and none says why.
+fn session_stays(guest: &mut Guest) -> Result<(), String> {
+    let out = guest.run(
+        &format!(
+            "setopt nonomatch; sleep 25; \
+             for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && print panel-up; done 2>/dev/null; \
+             ls /run/user/1000/; dmesg | tail -n 40; tail -n 5 /var/log/oxinit/greetd.log; \
+             tail -n 60 /home/{DEV_USER}/.local/state/cosmic-session.log; \
+             tail -n 20 /home/{DEV_USER}/.local/state/cosmic-comp.log"
+        ),
+        Duration::from_secs(90),
+    )?;
+    if out.contains("panel-up") {
+        return Ok(());
+    }
+    Err(format!("the session ended by itself; what it left:\n{out}"))
+}
+
+/// The screen saved to `png` once it stops changing: under emulation a
+/// desktop takes minutes to draw itself, and a picture of it half drawn
+/// looks like a fault in it. After three minutes, as it is. Whether the
+/// panel is there is the answer.
+fn settled_picture(
+    send: &mut dyn FnMut(&str) -> Result<(), String>,
+    png: &Path,
+) -> Result<bool, String> {
+    let dump = monitor_path("screen.ppm");
+    let started = Instant::now();
+    let mut last = Vec::new();
+    let mut calm = 0;
+    let mut panel = false;
+    while calm < 2 && started.elapsed() < Duration::from_secs(180) {
+        send(&format!("screendump {}", dump.display()))?;
+        thread::sleep(Duration::from_secs(5));
+        let now = fs::read(&dump).unwrap_or_default();
+        panel = has_panel(&now);
+        // A cursor blinks and the clock moves on: a little may change.
+        let changed = now.iter().zip(&last).filter(|(a, b)| a != b).count();
+        let same = now.len() == last.len() && changed <= now.len() / 500;
+        calm = if panel && same { calm + 1 } else { 0 };
+        last = now;
+    }
+    let _ = fs::remove_file(&dump);
+    let shot = monitor_path("screen.png");
+    send(&format!("screendump {} -f png", shot.display()))?;
+    thread::sleep(Duration::from_secs(3));
+    let _ = fs::rename(&shot, png).or_else(|_| fs::copy(&shot, png).map(|_| ()));
+    Ok(panel)
+}
+
+/// Whether a picture QEMU wrote, a binary PPM, has COSMIC's panel along its
+/// top: one colour nearly all the way across, above the panel's icons, that
+/// is not nearly the whole screen's as well, which is how a compositor with
+/// nothing to show yet looks. A dark window has the panel's colour too: a
+/// maximised one leaves a fifth of the screen in others.
+fn has_panel(ppm: &[u8]) -> bool {
+    let mut header = ppm.splitn(4, |&b| b == b'\n');
+    if header.next() != Some(b"P6") {
+        return false;
+    }
+    let width = header
+        .next()
+        .and_then(|l| std::str::from_utf8(l).ok())
+        .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
+        .unwrap_or(0);
+    let _depth = header.next();
+    let pixels = header.next().unwrap_or_default();
+    let Some(top) = pixels.get(width * 3 * 4..width * 3 * 5) else {
+        return false;
+    };
+    let Some(colour) = top.chunks(3).nth(width / 2) else {
+        return false;
+    };
+    let of_colour = |part: &[u8]| part.chunks(3).filter(|&p| p == colour).count();
+    of_colour(top) * 10 > width * 8 && of_colour(pixels) * 20 < pixels.len() / 3 * 19
+}
+
 /// A session on the Workstation desktop-test left, for looking at what a
 /// test cannot say: one boot, logged in, and commands taken from files as
 /// they appear, so that each question costs seconds rather than an install.
@@ -2029,12 +2148,15 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     );
     let out = guest.run(
         "ls /usr/libexec/xdg-desktop-portal /usr/libexec/xdg-desktop-portal-cosmic \
-         /usr/libexec/flatpak-system-helper; grep -c os.hide.Update1 /usr/bin/cosmic-settings",
+         /usr/libexec/flatpak-system-helper && \
+         grep -q os.hide.Update1 /usr/bin/cosmic-settings && print all-there",
         minute,
     )?;
     check(
         "the portals, Flatpak's helper, and Settings' Updates page are in the image",
-        !out.contains("No such file") && out.lines().last().is_some_and(|l| l.trim() != "0"),
+        // Its own word: other services print to this console too, and theirs
+        // may be about files of their own that are not there.
+        out.contains("all-there"),
         &out,
     );
 
@@ -2044,7 +2166,11 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     {
         use std::io::Write;
         use std::os::unix::net::UnixStream;
+        // The kernel says which program died of what, and where: on arm64
+        // only when asked.
+        guest.run("print 1 > /proc/sys/debug/exception-trace", minute)?;
         log_in(&mut guest, &socket)?;
+        session_stays(&mut guest)?;
         let mut monitor = UnixStream::connect(&socket).map_err(|e| format!("QEMU monitor: {e}"))?;
         let mut send = |line: &str| -> Result<(), String> {
             monitor
@@ -2067,16 +2193,43 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             ),
             Duration::from_secs(300),
         )?;
-        let shot = monitor_path("desktop-test.png");
-        send(&format!("screendump {} -f png", shot.display()))?;
-        thread::sleep(Duration::from_secs(3));
-        let png = dir.join("desktop-test.png");
-        let _ = fs::rename(&shot, &png).or_else(|_| fs::copy(&shot, &png).map(|_| ()));
         check(
             "an application started in the session stays up",
             out.contains("term-alive"),
             &out,
         );
+        let drawn = settled_picture(&mut send, &dir.join("desktop-test.png"))?;
+        check(
+            "the desktop is drawn, with its panel along the top",
+            drawn,
+            "see desktop-test.png",
+        );
+
+        // Asked as an application asks: by the portal, through COSMIC's
+        // backend, which file dialogs come from too. The portal gives a
+        // backend 25 seconds to start and then does without it until the
+        // next login, and an emulated machine can take longer: there the
+        // answer is only shown.
+        let out = guest.run(
+            &format!(
+                "setopt nonomatch; \
+                 for p in /proc/[0-9]*; do [[ $(<$p/comm) == cosmic-panel ]] && comp=${{p#/proc/}}; done 2>/dev/null; \
+                 envs=(\"${{(@0)$(</proc/$comp/environ)}}\"); \
+                 ( USERNAME={DEV_USER}; env -i $envs dbus-send --session --print-reply --reply-timeout=60000 \
+                 --dest=org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
+                 org.freedesktop.portal.Settings.ReadOne \
+                 string:org.freedesktop.appearance string:color-scheme ) 2>&1; \
+                 grep -a 'service.*portal' /home/{DEV_USER}/.local/state/cosmic-session.log | tail -n 12"
+            ),
+            Duration::from_secs(90),
+        )?;
+        let told = out.contains("uint32 1");
+        if told || accelerators(arch).len() > 1 {
+            check("applications are told that the desktop is dark", told, &out);
+        } else {
+            println!("        applications are not told that the desktop is dark:");
+            println!("        {}", out.replace('\n', "\n        "));
+        }
 
         // The project's other two, which bring their own drawing with them
         // as hideTerm does: each opened, kept up, its window saved, and
@@ -2097,11 +2250,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
                 ),
                 minute,
             )?;
-            let shot = monitor_path("desktop-app.png");
-            send(&format!("screendump {} -f png", shot.display()))?;
-            thread::sleep(Duration::from_secs(3));
-            let png = dir.join(format!("desktop-test-{name}.png"));
-            let _ = fs::rename(&shot, &png).or_else(|_| fs::copy(&shot, &png).map(|_| ()));
+            settled_picture(&mut send, &dir.join(format!("desktop-test-{name}.png")))?;
             check(
                 &format!("{name} opens in the session and stays up"),
                 out.contains("app-alive"),
@@ -2196,7 +2345,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
             out.contains("Alpine") && out.contains("hello") && out.contains(DEV_USER),
             &out,
         );
-        println!("        screen: {}", png.display());
+        println!("        screen: {}", dir.join("desktop-test.png").display());
         println!("        {}", out.replace('\n', "\n        "));
 
         // hideCore, up since the login as a unit of the person's oxinit, and
@@ -2227,7 +2376,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         // helper checks it through PAM.
         let before = guest.output().len();
         guest.type_line(&format!(
-            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$? ${{a}}end'"
+            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$?'; a=pk; print ${{a}}end"
         ))?;
         let asked = guest.wait_for_after(before, "Password", minute);
         if asked {
@@ -2235,6 +2384,9 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         }
         guest.wait_for_after(before, "pkend", minute);
         let out = guest.output().get(before..).unwrap_or("").to_owned();
+        // Both have changed the terminal's settings, and what is typed
+        // while the shell takes it back can lose its beginning.
+        guest.shell()?;
         check(
             "polkit asks an administrator's password, and takes it",
             asked && out.contains("pkexit0"),
@@ -2361,12 +2513,40 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
     );
     drop(guest);
 
-    // Suspend, in a boot of its own and last: after QEMU's S3 resume the
-    // kernel's virtio-gpu commits stall, and a session ending after one
-    // hangs in the console's return to text mode, so the power-off checks
-    // above come first. The machine is then stopped, not shut down.
-    let _ = fs::remove_file(&socket);
-    let mut command = disk_qemu(arch, edition, &dir, false)?;
+    // Its clock is the firmware's, which has no alarm to wake a machine by.
+    if arch.name == "aarch64" {
+        println!("  --    suspend: not tried, nothing would wake QEMU's aarch64 machine");
+    } else {
+        suspend_check(arch, edition, &dir, &disk, &socket, &mut check)?;
+    }
+    // Kept when something failed, or when asked to, for
+    // `cargo xtask desktop-shell`.
+    if failures.is_empty() && !args.iter().any(|a| a == "--keep") {
+        let _ = fs::remove_file(&disk);
+    }
+
+    if failures.is_empty() {
+        println!("{}: the Workstation has what it adds", arch.name);
+        Ok(())
+    } else {
+        Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
+    }
+}
+
+/// Suspend, in a boot of its own and last: after QEMU's S3 resume the
+/// kernel's virtio-gpu commits stall, and a session ending after one
+/// hangs in the console's return to text mode, so the power-off checks
+/// come first. The machine is then stopped, not shut down.
+fn suspend_check(
+    arch: Arch,
+    edition: Edition,
+    dir: &Path,
+    disk: &Path,
+    socket: &Path,
+    check: &mut dyn FnMut(&str, bool, &str),
+) -> Result<(), String> {
+    let _ = fs::remove_file(socket);
+    let mut command = disk_qemu(arch, edition, dir, false)?;
     command
         .arg("-drive")
         .arg(format!("if=virtio,format=raw,file={}", disk.display()))
@@ -2381,7 +2561,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         return Err(format!("the disk did not boot again:\n{}", guest.output()));
     }
     guest.shell()?;
-    log_in(&mut guest, &socket)?;
+    log_in(&mut guest, socket)?;
     // Suspend as COSMIC's idle suspend and its Suspend action ask it —
     // the command hideOS's system actions name — and as the launcher's
     // script does, with the clock set to wake the machine. Not in the
@@ -2401,19 +2581,8 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         &out,
     );
     drop(guest);
-    let _ = fs::remove_file(&socket);
-    // Kept when something failed, or when asked to, for
-    // `cargo xtask desktop-shell`.
-    if failures.is_empty() && !args.iter().any(|a| a == "--keep") {
-        let _ = fs::remove_file(&disk);
-    }
-
-    if failures.is_empty() {
-        println!("{}: the Workstation has what it adds", arch.name);
-        Ok(())
-    } else {
-        Err(format!("{}: {} check(s) failed", arch.name, failures.len()))
-    }
+    let _ = fs::remove_file(socket);
+    Ok(())
 }
 
 /// First-boot setup, as a Workstation from the installer meets it: an
@@ -2565,6 +2734,14 @@ fn setup_test(args: &[String]) -> Result<(), String> {
             && out.contains("de_DE.UTF-8")
             && out.matches("boolean true").count() == 2
             && out.lines().filter(|l| l.trim() == "1").count() == 2,
+        &out,
+    );
+    // No TPM in this machine: setup has to say the passphrase will be asked
+    // at every start, as the next boot shows.
+    let out = guest.run(&greeter("DiskUnlocksItself"), minute)?;
+    check(
+        "it knows this machine cannot open the disk by itself",
+        out.contains("boolean false"),
         &out,
     );
     let out = guest.run(&setup("nobody", "SetLanguage string:pt_BR.UTF-8"), minute)?;
@@ -2724,7 +2901,23 @@ fn setup_test(args: &[String]) -> Result<(), String> {
         let _ = monitor.write_all(b"mouse_move 640 400\n");
         thread::sleep(Duration::from_secs(1));
     }
-    let png = screen("setup-test-desktop.png")?;
+    let png = dir.join("setup-test-desktop.png");
+    let drawn = {
+        let mut monitor = UnixStream::connect(&socket).map_err(|e| format!("QEMU monitor: {e}"))?;
+        settled_picture(
+            &mut |line| {
+                monitor
+                    .write_all(format!("{line}\n").as_bytes())
+                    .map_err(|e| format!("QEMU monitor: {e}"))
+            },
+            &png,
+        )?
+    };
+    check(
+        "a first login gets its desktop, with the panel along the top",
+        drawn,
+        "see setup-test-desktop.png",
+    );
     check(
         "the login screen lets the new account in, in its language",
         out.contains("ada") && out.contains("LANG=pt_BR.UTF-8"),
@@ -2797,9 +2990,6 @@ fn console_test(args: &[String]) -> Result<(), String> {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     let arch = find_arch(args)?;
-    if arch.name != "x86_64" {
-        return Err("x86_64 only: QEMU's aarch64 machine always has its serial port".to_owned());
-    }
     let dir = image_dir(MINIMAL, arch)?;
     build_image(arch, MINIMAL, image_version()?, "", None)?;
     let disk = dir.join("console-test.raw");
@@ -2810,9 +3000,10 @@ fn console_test(args: &[String]) -> Result<(), String> {
     let mut command = disk_qemu(arch, MINIMAL, &dir, false)?;
     command
         .arg("-drive")
-        .arg(format!("if=virtio,format=raw,file={}", disk.display()))
-        .args(["-vga", "none", "-device", "virtio-vga"])
-        .args(["-display", "none", "-serial", "none", "-monitor"])
+        .arg(format!("if=virtio,format=raw,file={}", disk.display()));
+    without_serial_port(arch, &mut command, &dir)?;
+    command
+        .arg("-monitor")
         .arg(format!("unix:{},server,nowait", socket.display()))
         .stdin(Stdio::null());
     println!("boot 1: no serial port, typing on the screen's console");
@@ -2832,7 +3023,7 @@ fn console_test(args: &[String]) -> Result<(), String> {
         let Ok(mut monitor) = UnixStream::connect(&socket) else {
             continue;
         };
-        for c in "touch /var/by-keyboard && sync && poweroff".chars() {
+        for c in "cat /proc/consoles > /var/by-keyboard && sync && poweroff".chars() {
             let _ = monitor.write_all(format!("sendkey {}\n", qcode(c)?).as_bytes());
             thread::sleep(Duration::from_millis(150));
         }
@@ -2846,13 +3037,17 @@ fn console_test(args: &[String]) -> Result<(), String> {
     let _ = fs::remove_file(&socket);
 
     println!("boot 2: with a serial port, looking for what was typed");
+    // Another machine to the firmware: with other devices in it the disk has
+    // another address, and what it wrote down of the last one would send it
+    // to the network and to its own shell first.
+    fresh_firmware_variables(&dir);
     let mut guest = Guest::boot_with(arch, &dir, &disk, false, None)?;
     if !guest.wait_for("reached target default", arch.timeout) {
         return Err(format!("the disk did not boot:\n{}", guest.output()));
     }
     guest.shell()?;
     let out = guest.run(
-        "ls /var/by-keyboard; print status=$?",
+        "cat /var/by-keyboard; print status=$?",
         Duration::from_secs(60),
     )?;
     if !out.contains("status=0") {
@@ -2864,7 +3059,112 @@ fn console_test(args: &[String]) -> Result<(), String> {
         });
     }
     println!("  ok    without a serial port it boots, and the screen is the console");
+    // `C` marks the one that is /dev/console.
+    let consoles: Vec<&str> = out
+        .lines()
+        .filter(|l| l.contains("tty") || l.contains("hvc"))
+        .collect();
+    if !consoles.iter().any(|l| l.starts_with("hvc0")) {
+        return Err(format!(
+            "the kernel does not write to the virtio console: {consoles:?}"
+        ));
+    }
+    println!("  ok    the kernel writes to the virtio console too");
+    // On x86 the driver takes the port's name whether or not there is one.
+    if arch.name == "aarch64" && consoles.iter().any(|l| l.starts_with(arch.console)) {
+        return Err(format!(
+            "the machine had a serial port, so this proved nothing: {consoles:?}"
+        ));
+    }
     installer_console_test(arch, args)
+}
+
+/// The machine of `command`, complete but for its monitor, as one without a
+/// serial port: a screen, a keyboard, and the virtio console, which is all
+/// that Apple's hypervisor gives a virtual machine.
+///
+/// QEMU's aarch64 machine has its port even with `-serial none`: a real one,
+/// with nothing behind it. What the guest knows of the machine's own devices
+/// is what QEMU describes to it, so it gets that description with the port
+/// under a name that no driver knows. Without ACPI, whose tables would name
+/// the port again.
+fn without_serial_port(arch: Arch, command: &mut Command, dir: &Path) -> Result<(), String> {
+    let log = dir.join("console-test-hvc0.log");
+    let screen = match arch.name {
+        "aarch64" => "virtio-gpu-pci",
+        _ => "virtio-vga",
+    };
+    command
+        .args(["-vga", "none", "-device", screen])
+        .args(["-display", "none", "-serial", "none"])
+        .args(["-device", "virtio-serial-pci", "-chardev"])
+        .arg(format!("file,id=virtcon,path={}", log.display()))
+        .args(["-device", "virtconsole,chardev=virtcon"]);
+    if arch.name != "aarch64" {
+        return Ok(());
+    }
+    command
+        .args(["-device", "qemu-xhci", "-device", "usb-kbd"])
+        .args(["-machine", "acpi=off"]);
+    let description = dir.join("no-serial-port.dtb");
+    let failed = |e: std::io::Error| format!("{}: {e}", description.display());
+    let status = Command::new(arch.qemu)
+        .args(command.get_args())
+        .arg("-machine")
+        .arg(format!("dumpdtb={}", description.display()))
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| format!("could not start {}: {e}", arch.qemu))?;
+    if !status.success() {
+        return Err(format!("QEMU did not describe its machine: {status}"));
+    }
+    let described = fs::read(&description).map_err(failed)?;
+    fs::write(&description, hide_serial_port(&described)?).map_err(failed)?;
+    command.arg("-dtb").arg(&description);
+    Ok(())
+}
+
+/// A device tree whose serial port no driver knows, and as long as what is
+/// in it: QEMU writes out the megabyte it has for one, and with one so long
+/// given back to it there is no room for what it adds.
+fn hide_serial_port(tree: &[u8]) -> Result<Vec<u8>, String> {
+    const PORT: &[u8] = b"arm,pl011\0arm,primecell\0";
+    const HIDDEN: &[u8] = b"off,pl011\0off,primecell\0";
+    const MAGIC: u32 = 0xd00d_feed;
+    let field = |at: usize| -> Option<u32> {
+        let bytes = tree.get(at..at + 4)?;
+        Some(u32::from_be_bytes(bytes.try_into().ok()?))
+    };
+    // Where the structure and the strings start, and how long each is.
+    let ends = || {
+        Some((
+            field(8)?.checked_add(field(36)?)?,
+            field(12)?.checked_add(field(32)?)?,
+        ))
+    };
+    let (structure, strings) = match (field(0), ends()) {
+        (Some(MAGIC), Some(ends)) => ends,
+        _ => return Err("QEMU's description of the machine is no device tree".to_owned()),
+    };
+    let end = structure.max(strings);
+    let mut tree = tree
+        .get(..end as usize)
+        .ok_or("QEMU's device tree is cut short")?
+        .to_vec();
+    tree[4..8].copy_from_slice(&end.to_be_bytes());
+    let ports: Vec<usize> = tree
+        .windows(PORT.len())
+        .enumerate()
+        .filter(|(_, bytes)| *bytes == PORT)
+        .map(|(at, _)| at)
+        .collect();
+    if ports.is_empty() {
+        return Err("QEMU's device tree has no serial port to hide".to_owned());
+    }
+    for at in ports {
+        tree[at..at + HIDDEN.len()].copy_from_slice(HIDDEN);
+    }
+    Ok(tree)
 }
 
 /// The installer on a machine without a serial port, an empty disk and a
@@ -2893,9 +3193,10 @@ fn installer_console_test(arch: Arch, args: &[String]) -> Result<(), String> {
         .arg(format!(
             "if=virtio,format=raw,readonly=on,file={}",
             medium.display()
-        ))
-        .args(["-vga", "none", "-device", "virtio-vga"])
-        .args(["-display", "none", "-serial", "none", "-monitor"])
+        ));
+    without_serial_port(arch, &mut command, &dir)?;
+    command
+        .arg("-monitor")
         .arg(format!("unix:{},server,nowait", socket.display()))
         .stdin(Stdio::null());
     println!("boot 3: the installer, with no serial port");
@@ -3168,7 +3469,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         "BOOTX64.EFI"
     };
     // The payload image's extensions, built for it, in one tar.
-    let extensions = if bare || extensions_of(edition).is_empty() {
+    let extensions = if bare || extensions_of(edition, arch.name).is_empty() {
         None
     } else {
         let dir = image_dir(edition, arch)?;
@@ -3176,7 +3477,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         let digest = digest.trim().trim_start_matches("sha256:").to_owned();
         let stage = dir.join("installer-extensions");
         let _ = fs::remove_dir_all(&stage);
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             build_sysext(
                 arch,
                 name,
@@ -3191,7 +3492,7 @@ fn installer(args: &[String]) -> Result<PathBuf, String> {
         let archive = dir.join("installer-extensions.tar");
         let mut tar = Command::new("tar");
         tar.arg("-cf").arg(&archive).arg("-C").arg(&stage);
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             tar.arg(format!("{name}.sysext.oci.tar"));
         }
         run(&mut tar)?;
@@ -4482,18 +4783,25 @@ fn crypt_test(args: &[String]) -> Result<(), String> {
     );
     drop(guest);
 
-    println!("boot 3: Secure Boot on, so PCR 7 changed: the TPM refuses");
-    let mut guest = Guest::boot_tpm(arch, &dir, &disk, true, Some(&tpm))?;
-    let asked = guest.wait_for(prompt, boot_timeout);
-    check(
-        "the TPM refuses a changed boot chain, and it asks",
-        asked && guest.output().contains("the boot chain changed"),
-        &guest.output(),
-    );
-    guest.type_line(DEV_DISK_PASSPHRASE)?;
-    let up = guest.wait_for("reached target default", boot_timeout);
-    check("the passphrase still opens it", up, &guest.output());
-    drop(guest);
+    if secure_firmware(arch)?.is_some() {
+        println!("boot 3: Secure Boot on, so PCR 7 changed: the TPM refuses");
+        let mut guest = Guest::boot_tpm(arch, &dir, &disk, true, Some(&tpm))?;
+        let asked = guest.wait_for(prompt, boot_timeout);
+        check(
+            "the TPM refuses a changed boot chain, and it asks",
+            asked && guest.output().contains("the boot chain changed"),
+            &guest.output(),
+        );
+        guest.type_line(DEV_DISK_PASSPHRASE)?;
+        let up = guest.wait_for("reached target default", boot_timeout);
+        check("the passphrase still opens it", up, &guest.output());
+        drop(guest);
+    } else {
+        println!(
+            "boot 3: not on {}, which has no Secure Boot firmware here",
+            arch.name
+        );
+    }
 
     println!("boot 4: no TPM");
     let guest = Guest::boot_tpm(arch, &dir, &disk, false, None)?;
@@ -4980,7 +5288,7 @@ fn registry_test(args: &[String]) -> Result<(), String> {
     }
     // The image only, at first: an update must wait for the extension.
     let tags: Tags = std::sync::Arc::new(std::sync::Mutex::new(vec![(
-        "minimal-edge".to_owned(),
+        channel_tag(MINIMAL, "edge", arch),
         image_manifest,
     )]));
     let port = serve_registry(&layout, std::sync::Arc::clone(&tags))?;
@@ -5031,7 +5339,7 @@ fn registry_test(args: &[String]) -> Result<(), String> {
     check(
         "plain `hide update` fetches the channel's image and the extension's build for it",
         out.contains("fetched http://10.0.2.2")
-            && out.contains("minimal-edge")
+            && out.contains(&channel_tag(MINIMAL, "edge", arch))
             && out.contains("hello-sysext for the new system")
             && out.contains("committed")
             && out.contains("2 builds"),
@@ -6028,8 +6336,9 @@ fn publish(args: &[String]) -> Result<(), String> {
             "`{channel}` is not a channel: stable, beta or edge"
         ));
     }
-    if arch.name != "x86_64" {
-        return Err("only x86_64 is published for now".to_owned());
+    // `promote`, which the other channels come from, is x86_64's still.
+    if arch.name != "x86_64" && channel != "edge" {
+        return Err(format!("{} is published on edge alone", arch.name));
     }
     let dir = image_dir(edition, arch)?;
     let archive = dir.join("image.oci.tar");
@@ -6047,7 +6356,7 @@ fn publish(args: &[String]) -> Result<(), String> {
     // already, for this very image: `--prepare` does this part alone, on
     // the machine with the build store, and the push can then happen
     // where the registry's credentials are.
-    for name in extensions_of(edition) {
+    for name in extensions_of(edition, arch.name) {
         let out = dir.join("sysext").join(name);
         let stamp = out.join("built-for");
         let built = fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == digest)
@@ -6094,7 +6403,7 @@ fn publish(args: &[String]) -> Result<(), String> {
     // The image's extensions first: an update to the image fetches them,
     // and waits while one is missing.
     let result = (|| {
-        for name in extensions_of(edition) {
+        for name in extensions_of(edition, arch.name) {
             push(
                 &dir.join("sysext")
                     .join(name)
@@ -6104,7 +6413,10 @@ fn publish(args: &[String]) -> Result<(), String> {
         }
         push(
             &archive,
-            &format!("docker://ghcr.io/youhide/hideos:{}-{channel}", edition.name),
+            &format!(
+                "docker://ghcr.io/youhide/hideos:{}",
+                channel_tag(edition, channel, arch)
+            ),
         )
     })();
     let _ = fs::remove_file(&auth);
@@ -6230,7 +6542,8 @@ fn promote(args: &[String]) -> Result<(), String> {
         if system_hex.len() != 64 {
             return Err(format!("{source}'s system digest is `{system}`"));
         }
-        for name in extensions_of(edition) {
+        // The one architecture published, as `publish` has it.
+        for name in extensions_of(edition, "x86_64") {
             let tag = format!("{repository}:ext-{name}-{system_hex}");
             skopeo(&["inspect", "--format", "{{.Digest}}", &tag]).map_err(|_| {
                 format!("{source} boots {system}, and its {name} extension is not published: {tag}")
@@ -6255,11 +6568,21 @@ fn json_string(json: &str, key: &str) -> Option<String> {
     Some(value.get(..value.find('"')?)?.to_owned())
 }
 
+/// The tag an edition's image has on a channel, as `hide` asks for it
+/// (crates/hide/src/channel.rs says why not one tag for both).
+fn channel_tag(edition: Edition, channel: &str, arch: Arch) -> String {
+    match arch.name {
+        "x86_64" => format!("{}-{channel}", edition.name),
+        other => format!("{}-{channel}-{other}", edition.name),
+    }
+}
+
 /// The system extensions hideOS publishes for each of an edition's
-/// images: NVIDIA's driver for the Workstation, whose display it is.
-fn extensions_of(edition: Edition) -> &'static [&'static str] {
-    match edition.name {
-        "workstation" => &["nvidia"],
+/// images: NVIDIA's driver for the Workstation, whose display it is. For
+/// x86_64 alone, whose kernel's build tree the `linux` recipe keeps.
+fn extensions_of(edition: Edition, arch: &str) -> &'static [&'static str] {
+    match (edition.name, arch) {
+        ("workstation", "x86_64") => &["nvidia"],
         _ => &[],
     }
 }
@@ -6773,6 +7096,66 @@ fn run(command: &mut Command) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{has_panel, hide_serial_port};
+
+    /// A header, then `structure`, then two bytes of strings, in a buffer
+    /// longer than that, as QEMU writes it.
+    fn tree(structure: &[u8]) -> Vec<u8> {
+        let (at, len) = (40, structure.len() as u32);
+        let header = [0xd00d_feed, 4096, at, at + len, 0, 17, 16, 0, 2, len];
+        let mut tree: Vec<u8> = header.iter().flat_map(|n: &u32| n.to_be_bytes()).collect();
+        tree.extend_from_slice(structure);
+        tree.extend_from_slice(b"s\0");
+        tree.resize(4096, 0);
+        tree
+    }
+
+    #[test]
+    fn a_panel_is_one_colour_across_the_top() {
+        let picture = |pixel: &dyn Fn(usize, usize) -> [u8; 3]| {
+            let mut ppm = b"P6\n100 20\n255\n".to_vec();
+            for y in 0..20 {
+                ppm.extend((0..100).flat_map(|x| pixel(x, y)));
+            }
+            ppm
+        };
+        let wallpaper = |x: usize| [x as u8; 3];
+        // The pointer is over the panel's corner.
+        assert!(has_panel(&picture(&|x, y| match (x, y) {
+            (0..9, 0..6) => [255; 3],
+            (_, 0..6) => [39; 3],
+            _ => wallpaper(x),
+        })));
+        // A dark window over the middle, and the dock below it.
+        assert!(has_panel(&picture(&|x, y| match y {
+            0..17 => [39; 3],
+            _ => wallpaper(x),
+        })));
+        assert!(!has_panel(&picture(&|x, _| wallpaper(x))));
+        assert!(!has_panel(&picture(&|_, _| [39; 3])));
+        assert!(!has_panel(b""));
+        assert!(!has_panel(b"P6\n100 20\n255\nshort"));
+    }
+
+    #[test]
+    fn the_serial_port_is_hidden_and_the_rest_kept() {
+        let hidden = hide_serial_port(&tree(
+            b"arm,pl031\0arm,primecell\0arm,pl011\0arm,primecell\0",
+        ))
+        .unwrap();
+        assert_eq!(hidden[4..8], (hidden.len() as u32).to_be_bytes());
+        assert_eq!(
+            &hidden[40..],
+            b"arm,pl031\0arm,primecell\0off,pl011\0off,primecell\0s\0"
+        );
+    }
+
+    #[test]
+    fn what_has_no_port_to_hide_is_refused() {
+        assert!(hide_serial_port(&tree(b"arm,pl031\0arm,primecell\0")).is_err());
+        assert!(hide_serial_port(b"not a device tree").is_err());
+    }
+
     #[test]
     fn a_manifest_names_its_config_and_system() {
         let manifest = r#"{"schemaVersion":2,"config":{"mediaType":"x","digest":"sha256:c0","size":1},

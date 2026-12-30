@@ -17,6 +17,7 @@ trait Setup1 {
     fn online(&self) -> zbus::Result<bool>;
     fn wifi_networks(&self) -> zbus::Result<Vec<(String, u32, bool)>>;
     fn disk_needs_passphrase(&self) -> zbus::Result<bool>;
+    fn disk_unlocks_itself(&self) -> zbus::Result<bool>;
     fn set_language(&self, language: &str) -> zbus::Result<()>;
     fn set_keyboard(&self, layout: &str, variant: &str) -> zbus::Result<()>;
     fn set_zone(&self, zone: &str) -> zbus::Result<()>;
@@ -53,6 +54,7 @@ impl Setup {
             zones: self.0.zones().await.map_err(say)?,
             online: self.0.online().await.map_err(say)?,
             disk_needs_passphrase: self.0.disk_needs_passphrase().await.map_err(say)?,
+            disk_unlocks_itself: self.0.disk_unlocks_itself().await.map_err(say)?,
         })
     }
 
