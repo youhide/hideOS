@@ -248,7 +248,12 @@ and an updated one have the same image for the same build.
 `hide update` takes `oci-archive:` and `oci:` references, which composefs-oci
 reads without skopeo, and registry references. **The registry is GitHub's**:
 `ghcr.io/youhide/hideos`, one tag per edition and channel
-(`workstation-stable`, `minimal-edge`, …). A registry reference is fetched
+(`workstation-stable`, `minimal-edge`, …), with the architecture after it
+anywhere but on x86_64 (`workstation-stable-aarch64`). One tag for both, an
+OCI image index, is the usual way; the machines installed before aarch64
+ask for an image manifest and nothing else, and would stop updating. An
+image for another processor is refused, by its configuration before it is
+fetched and by its kernel before anything commits. A registry reference is fetched
 by `hide`'s own client, in Rust, into an OCI layout under `/var/cache/hide`,
 and pulled from there with the same code as a local image: no skopeo, and
 nothing about verification changes — the digest the signed UKI carries is

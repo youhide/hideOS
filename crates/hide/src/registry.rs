@@ -112,6 +112,12 @@ async fn fetch_into(
             .pull_blob(reference, descriptor, file)
             .await
             .with_context(|| format!("fetching {}", descriptor.digest))?;
+        // The configuration comes first, a few kilobytes: whose processor
+        // the image is for, before the gigabytes.
+        if descriptor.digest == manifest.config.digest {
+            let config = tokio::fs::read_to_string(&path).await.unwrap_or_default();
+            hide::architecture::check_config(&config, hide::architecture::THIS)?;
+        }
     }
 
     let index = serde_json::json!({

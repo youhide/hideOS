@@ -1,7 +1,11 @@
 //! Where `hide update` looks when it is given no image: the registry and
 //! the channel, from `/usr/lib/hide/update.conf`, each key overridable in
 //! `/etc/hide/update.conf`. The image is the registry's tag for this
-//! machine's edition and its channel: `ghcr.io/youhide/hideos:workstation-stable`.
+//! machine's edition and its channel, `ghcr.io/youhide/hideos:workstation-stable`,
+//! with the architecture after it anywhere but on x86_64:
+//! `workstation-stable-aarch64`. One tag for both, an OCI image index, is
+//! what container images do; the machines installed before aarch64 ask the
+//! registry for an image and nothing else, and could no longer update.
 //!
 //! ```text
 //! registry = ghcr.io/youhide/hideos
@@ -56,9 +60,13 @@ pub fn read(vendor: &str, overrides: &str) -> Result<Settings, ChannelError> {
 }
 
 impl Settings {
-    /// The image for `edition` on this channel.
-    pub fn image(&self, edition: &str) -> String {
-        format!("{}:{edition}-{}", self.registry, self.channel)
+    /// The image for `edition` on this channel, for a machine of `arch`.
+    pub fn image(&self, edition: &str, arch: &str) -> String {
+        let tag = format!("{edition}-{}", self.channel);
+        match arch {
+            "x86_64" => format!("{}:{tag}", self.registry),
+            _ => format!("{}:{tag}-{arch}", self.registry),
+        }
     }
 }
 
@@ -72,8 +80,12 @@ mod tests {
     fn the_vendor_file_alone() {
         let settings = read(VENDOR, "").unwrap();
         assert_eq!(
-            settings.image("workstation"),
+            settings.image("workstation", "x86_64"),
             "ghcr.io/youhide/hideos:workstation-stable"
+        );
+        assert_eq!(
+            settings.image("workstation", "aarch64"),
+            "ghcr.io/youhide/hideos:workstation-stable-aarch64"
         );
     }
 
@@ -81,7 +93,7 @@ mod tests {
     fn an_override_changes_one_key() {
         let settings = read(VENDOR, "channel = edge\n").unwrap();
         assert_eq!(
-            settings.image("minimal"),
+            settings.image("minimal", "x86_64"),
             "ghcr.io/youhide/hideos:minimal-edge"
         );
         assert_eq!(settings.registry, "ghcr.io/youhide/hideos");

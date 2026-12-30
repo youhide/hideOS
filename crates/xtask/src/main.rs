@@ -5006,7 +5006,7 @@ fn registry_test(args: &[String]) -> Result<(), String> {
     }
     // The image only, at first: an update must wait for the extension.
     let tags: Tags = std::sync::Arc::new(std::sync::Mutex::new(vec![(
-        "minimal-edge".to_owned(),
+        channel_tag(MINIMAL, "edge", arch),
         image_manifest,
     )]));
     let port = serve_registry(&layout, std::sync::Arc::clone(&tags))?;
@@ -5057,7 +5057,7 @@ fn registry_test(args: &[String]) -> Result<(), String> {
     check(
         "plain `hide update` fetches the channel's image and the extension's build for it",
         out.contains("fetched http://10.0.2.2")
-            && out.contains("minimal-edge")
+            && out.contains(&channel_tag(MINIMAL, "edge", arch))
             && out.contains("hello-sysext for the new system")
             && out.contains("committed")
             && out.contains("2 builds"),
@@ -6130,7 +6130,10 @@ fn publish(args: &[String]) -> Result<(), String> {
         }
         push(
             &archive,
-            &format!("docker://ghcr.io/youhide/hideos:{}-{channel}", edition.name),
+            &format!(
+                "docker://ghcr.io/youhide/hideos:{}",
+                channel_tag(edition, channel, arch)
+            ),
         )
     })();
     let _ = fs::remove_file(&auth);
@@ -6280,6 +6283,15 @@ fn json_string(json: &str, key: &str) -> Option<String> {
     let rest = json.get(at..)?.trim_start().strip_prefix(':')?.trim_start();
     let value = rest.strip_prefix('"')?;
     Some(value.get(..value.find('"')?)?.to_owned())
+}
+
+/// The tag an edition's image has on a channel, as `hide` asks for it
+/// (crates/hide/src/channel.rs says why not one tag for both).
+fn channel_tag(edition: Edition, channel: &str, arch: Arch) -> String {
+    match arch.name {
+        "x86_64" => format!("{}-{channel}", edition.name),
+        other => format!("{}-{channel}-{other}", edition.name),
+    }
 }
 
 /// The system extensions hideOS publishes for each of an edition's
