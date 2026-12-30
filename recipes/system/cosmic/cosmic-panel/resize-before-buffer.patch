@@ -1,0 +1,167 @@
+A surface of the panel's is resized before its next buffer is taken. 1.9.0
+makes the surface current first. With Mesa's software rendering, which is what
+a virtual machine without a GPU has, that already takes the next buffer, at the
+old size. The resize then changes only the buffer that the picture is copied
+into: the old picture's width is read as the new one's, the buffer's age says
+that nothing needs clearing, and stray pixels stay on both sides of the dock
+until it is drawn whole again. It shows each time the screen gets narrower.
+
+A resize needs no current context: wl_egl_window_resize is only told a size.
+The same is done for the panel's menus and the other surfaces it draws itself.
+
+cosmic-panel's master has the same code; to be dropped with the first release
+that does not.
+
+--- a/cosmic-panel-bin/src/space/overflow.rs
++++ b/cosmic-panel-bin/src/space/overflow.rs
+@@ -8,7 +8,6 @@
+ use sctk::compositor::Region;
+ use sctk::shell::WaylandSurface;
+ use smithay::backend::renderer::damage::OutputDamageTracker;
+-use smithay::backend::renderer::gles::GlesRenderer;
+ use smithay::desktop::space::SpaceElement;
+ use smithay::utils::{Rectangle, Size};
+ use smithay::{self};
+@@ -206,7 +205,7 @@
+         (element, popup_element.cloned())
+     }
+ 
+-    pub fn handle_overflow_popup_events(&mut self, renderer: &mut GlesRenderer) {
++    pub fn handle_overflow_popup_events(&mut self) {
+         self.overflow_popup = self
+             .overflow_popup
+             .take()
+@@ -219,8 +218,6 @@
+                         p.rectangle.size.to_f64().to_physical(p.scale).to_i32_round();
+ 
+                     if let Some(s) = p.egl_surface.as_ref() {
+-                        _ = unsafe { renderer.egl_context().make_current_with_surface(s) };
+-                        // TODO do we need to have the renderer for
+                         s.resize(scaled_size.w.max(1), scaled_size.h.max(1), 0, 0);
+                     }
+                     if let Some(viewport) = p.viewport.as_ref() {
+--- a/cosmic-panel-bin/src/space/panel_space.rs
++++ b/cosmic-panel-bin/src/space/panel_space.rs
+@@ -1306,7 +1306,7 @@
+         if let Some(renderer) = renderer.as_mut() {
+             let prev = self.popups.len();
+             self.popups.retain_mut(|p: &mut WrapperPopup| {
+-                let ret = p.handle_events(popup_manager, renderer);
++                let ret = p.handle_events(popup_manager);
+                 if !ret {
+                     if let Some(w) = p.popup.fractional_scale.as_ref() {
+                         w.destroy();
+@@ -1334,7 +1334,7 @@
+                 ret
+             });
+             self.subsurfaces.retain_mut(|s: &mut WrapperSubsurface| s.handle_events());
+-            self.handle_overflow_popup_events(renderer);
++            self.handle_overflow_popup_events();
+             if prev == self.popups.len()
+                 && should_render
+                 && let Err(e) = self.render(renderer, time, throttle, qh)
+@@ -1464,15 +1464,11 @@
+                         renderer.replace(new_renderer);
+                         self.egl_surface.replace(egl_surface);
+                     }
+-                    if let (Some(renderer), Some(egl_surface)) =
+-                        (renderer.as_mut(), self.egl_surface.as_mut())
+-                    {
++                    if let Some(egl_surface) = self.egl_surface.as_mut() {
+                         let scaled_size = dim.to_f64().to_physical(self.scale).to_i32_round();
+-                        _ = unsafe {
+-                            renderer.egl_context().make_current_with_surface(egl_surface)
+-                        };
+-                        let _ = renderer.bind(egl_surface);
+ 
++                        // Not made current here: that takes the surface's next
++                        // buffer, at the size from before the resize.
+                         // The panel deliberately collapses to a degenerate size
+                         // to force a reconfigure but
+                         // that size must not be *published*
+@@ -1521,11 +1517,7 @@
+                 }
+                 let dim = self.constrain_dim((width, height).into(), Some(self.gap() as u32));
+ 
+-                if let (Some(renderer), Some(egl_surface)) =
+-                    (renderer.as_mut(), self.egl_surface.as_mut())
+-                {
+-                    _ = unsafe { renderer.egl_context().make_current_with_surface(egl_surface) };
+-                    let _ = renderer.bind(egl_surface);
++                if let Some(egl_surface) = self.egl_surface.as_mut() {
+                     let scaled_size = dim.to_f64().to_physical(self.scale).to_i32_round();
+                     // See note in the other resize branch (never publish a
+                     // degenerate intermediate size)
+@@ -1945,9 +1937,6 @@
+ 
+             if s_bbox != s.subsurface.rectangle && s_bbox.size.w > 0 && s_bbox.size.h > 0 {
+                 let p_s_bbox = s_bbox.to_f64().to_physical_precise_round(self.scale);
+-                _ = unsafe {
+-                    renderer.egl_context().make_current_with_surface(&s.subsurface.egl_surface)
+-                };
+                 s.subsurface.egl_surface.resize(p_s_bbox.size.w, p_s_bbox.size.h, 0, 0);
+                 s.subsurface
+                     .c_subsurface
+--- a/cosmic-panel-bin/src/xdg_shell_wrapper/server/handlers/compositor.rs
++++ b/cosmic-panel-bin/src/xdg_shell_wrapper/server/handlers/compositor.rs
+@@ -220,15 +220,12 @@
+                     SurfaceState::Waiting(generation, _) => *generation,
+                     SurfaceState::Dirty(generation) => *generation,
+                 };
+-                if let Some(gles_renderer) = self.space.renderer() {
++                if self.space.renderer().is_some() {
+                     if old_size != size {
+                         tracing::trace!(
+                             "Layer surface update. old: {old_size:?}, new: {size:?}, generation: \
+                              {generation}"
+                         );
+-                        _ = unsafe {
+-                            gles_renderer.egl_context().make_current_with_surface(egl_surface)
+-                        };
+                         egl_surface.resize(scaled_size.w, scaled_size.h, 0, 0);
+                         c_layer_surface.set_size(size.w as u32, size.h as u32);
+                         *renderer =
+@@ -265,10 +262,6 @@
+                 if let Some(renderer) = self.space.renderer() {
+                     match c_icon.egl_surface.as_mut() {
+                         Some(egl_surface) => {
+-                            _ = unsafe {
+-                                renderer.egl_context().make_current_with_surface(egl_surface)
+-                            };
+-                            _ = renderer.bind(egl_surface);
+                             if !egl_surface.resize(size.w.max(1), size.h.max(1), 0, 0) {
+                                 error!("Failed to resize egl surface");
+                             }
+--- a/cosmic-panel-bin/src/xdg_shell_wrapper/space/popup.rs
++++ b/cosmic-panel-bin/src/xdg_shell_wrapper/space/popup.rs
+@@ -7,9 +7,7 @@
+ use sctk::shell::xdg::XdgPositioner;
+ use sctk::shell::xdg::popup::Popup;
+ use smithay::backend::egl::surface::EGLSurface;
+-use smithay::backend::renderer::Bind;
+ use smithay::backend::renderer::damage::OutputDamageTracker;
+-use smithay::backend::renderer::gles::GlesRenderer;
+ use smithay::desktop::PopupManager;
+ use smithay::utils::{Logical, Rectangle, Size};
+ use smithay::wayland::shell::xdg::PopupSurface;
+@@ -129,19 +127,13 @@
+ impl WrapperPopup {
+     /// Handles any events that have occurred since the last call, redrawing if
+     /// needed. Returns true if the surface is alive.
+-    pub fn handle_events(
+-        &mut self,
+-        popup_manager: &mut PopupManager,
+-        renderer: &mut GlesRenderer,
+-    ) -> bool {
++    pub fn handle_events(&mut self, popup_manager: &mut PopupManager) -> bool {
+         if let Some(WrapperPopupState::Rectangle { width, height, x, y }) = self.popup.state {
+             self.popup.dirty = true;
+             self.popup.rectangle = Rectangle::new((x, y).into(), (width, height).into());
+             let scaled_size: Size<i32, _> =
+                 self.popup.rectangle.size.to_f64().to_physical(self.popup.scale).to_i32_round();
+             if let Some(s) = self.popup.egl_surface.as_mut() {
+-                _ = unsafe { renderer.egl_context().make_current_with_surface(s) };
+-                _ = renderer.bind(s);
+                 s.resize(scaled_size.w.max(1), scaled_size.h.max(1), 0, 0);
+             }
+             if let Some(viewport) = self.popup.viewport.as_ref() {
