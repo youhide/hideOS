@@ -125,7 +125,9 @@ jobs:
             minimal) image=minimal packages="minimal linux hidestage hideboot" ;;
             workstation)
               image="minimal workstation"
-              packages="workstation minimal linux hidestage hideboot" ;;
+              packages="workstation minimal linux hidestage hideboot"
+              # The driver is an extension beside the image, x86_64's alone.
+              [ "$ARCH" != x86_64 ] || packages="$packages nvidia" ;;
           esac
           # Past a failure, on to whatever does not need what failed: a run
           # shows every package that does not build, not only the first.
