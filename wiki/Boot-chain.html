@@ -137,13 +137,15 @@ initrd, the command line and <code>os-release</code> added as sections, assemble
 objcopy (<a href="https://github.com/youhide/hideOS/blob/main/crates/hideforge/src/uki.rs">crates/hideforge/src/uki.rs</a>).
 Because the file is signed, its command line is too, and the command line
 carries the image digest:</p>
-<pre><code class="language-text">console=ttyS0 console=tty0 hideos.image=sha256:&lt;64 hex digits&gt; panic=10
+<pre><code class="language-text">console=ttyS0 console=hvc0 console=tty0 hideos.image=sha256:&lt;64 hex digits&gt; panic=10
 </code></pre>
 <ul>
 <li><code>hideos.image=</code> is the fs-verity digest of the system’s EROFS image: the
 seal.</li>
 <li><code>panic=10</code> turns a kernel panic into a reboot, which the boot manager
 counts as a failed attempt.</li>
+<li><code>console=hvc0</code> is a virtual machine’s virtio console. The kernel writes
+its errors and a panic there, for a machine without a serial port.</li>
 <li><code>console=tty0</code> last makes the screen <code>/dev/console</code>. Images built by
 <code>cargo xtask</code> append <code>console=ttyS0</code> for the tests; see
 <a href="Development-notes.html#the-screen-is-the-console-tests-append-the-serial-port">Development notes</a>.</li>
@@ -189,7 +191,7 @@ then, a boot that hangs anywhere is reset by the watchdog and counted as a
 failed attempt.</p>
       </article>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" rel="prev" href="Testing.html"><span>Previous</span>Testing</a><a class="next" rel="next" href="Updates-and-rollback.html"><span>Next</span>Updates and rollback</a></nav>
-      <p class="edit">Built from commit <code>1eaf44e</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Boot-chain.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
+      <p class="edit">Built from commit <code>b19f273</code>. <a href="https://github.com/youhide/hideOS/blob/main/docs/wiki/Boot-chain.md">This page on GitHub</a>. Where the wiki and <a href="https://github.com/youhide/hideOS/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> disagree, ARCHITECTURE.md decides.</p>
     </main>
   </div>
 
