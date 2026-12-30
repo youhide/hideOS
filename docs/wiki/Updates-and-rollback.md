@@ -20,7 +20,8 @@ build if adding the UKI layer changed it. `cargo xtask image` writes it as
 It is published to <https://ghcr.io/youhide/hideos>, a public registry,
 one tag per edition and channel: `minimal-edge`, `workstation-beta`, …
 A machine that is not x86_64 asks for its own, with the architecture at the
-end: `workstation-edge-aarch64`. Nothing is published for aarch64 yet.
+end: `workstation-edge-aarch64`. For aarch64 there is
+Workstation, on the edge channel alone.
 Plain `hide update` pulls this machine's edition on the channel
 `/usr/lib/hide/update.conf` names — `edge` while hideOS is pre-alpha —
 which `/etc/hide/update.conf` overrides. `hide update --image` also takes

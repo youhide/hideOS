@@ -15,7 +15,7 @@ decide, and the wiki is wrong.
 
 ## Status
 
-Pre-alpha, on x86_64:
+Pre-alpha, on x86_64 and, in virtual machines, aarch64:
 
 - hideOS **Minimal** (a shell) and **Workstation** (the COSMIC desktop)
   build from source with hideforge, and boot sealed from a disk that
@@ -35,16 +35,17 @@ Pre-alpha, on x86_64:
 - The Workstation has Flatpak with Flathub (its signed summary verified),
   the desktop portals, hideupd on the system bus, and a Settings → Updates
   page; its default theme is Dracula.
-- The x86_64 images of both editions are public on
-  <https://ghcr.io/youhide/hideos>, on the edge, beta and stable channels,
+- The images of both editions are public on <https://ghcr.io/youhide/hideos>,
+  for x86_64 on the edge, beta and stable channels, and Workstation's for
+  aarch64 on edge,
   and an installed hideOS updates from them.
 - Secure Boot with hideOS's own keys, enrolled by the installer;
   hidelogin, in place of elogind, for sessions, seats and power.
 
-- An installer of the Workstation for x86_64 virtual machines, to download:
-  see [[Install and recover]].
+- Installers of the Workstation for x86_64 and aarch64 virtual machines, to
+  download: see [[Install and recover]].
 
-Not yet: a signature on what is downloaded, and aarch64 images. The milestones are H0 to H8 in
+Not yet: a signature on what is downloaded. The milestones are H0 to H8 in
 [ROADMAP.md](../../ROADMAP.md).
 
 ## Pages
