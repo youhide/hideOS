@@ -2,14 +2,14 @@
 # repository, and git runs ssh for remotes over it.
 [package]
 name = "hidegit"
-version = "0.2.6"
+version = "0.3.1"
 description = "hideGit, a desktop Git client"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/youhide/hideGit"
 
 [[source]]
-url = "https://github.com/youhide/hideGit/archive/refs/tags/v0.2.6.tar.gz"
-sha256 = "64839e047906376f17d420ab577c9dbb7c0b133742723dd1e5831c7a1cf9f07b"
+url = "https://github.com/youhide/hideGit/archive/refs/tags/v0.3.1.tar.gz"
+sha256 = "126d9869756af65ae1fe3baa03681e91ab8ad35891da332549e57fed4cdf8a69"
 
 [depends]
 build = ["toolchain", "stage1-rust", "libxkbcommon", "wayland", "fontconfig", "freetype"]
