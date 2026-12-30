@@ -11,9 +11,11 @@
 //! The `hide` command line is a client: see client.rs.
 
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -37,11 +39,27 @@ pub fn run() -> Result<()> {
 }
 
 async fn serve() -> Result<()> {
+    // dbus-daemon counts as started before it has made its socket.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let _connection = loop {
+        match connect().await {
+            Err(error) if no_bus_yet(&error) && Instant::now() < deadline => {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            result => break result.context("taking os.hide.Update1 on the system bus")?,
+        }
+    };
+    say("serving os.hide.Update1");
+    std::future::pending::<()>().await;
+    Ok(())
+}
+
+async fn connect() -> zbus::Result<Connection> {
     let update = Update1 {
         busy: Arc::new(AtomicBool::new(false)),
         next_job: AtomicU32::new(1),
     };
-    let _connection = zbus::connection::Builder::system()?
+    zbus::connection::Builder::system()?
         .name(NAME)?
         .serve_at(PATH, update)?
         // First-boot setup, on the same name: see setup_service.rs.
@@ -51,10 +69,17 @@ async fn serve() -> Result<()> {
         )?
         .build()
         .await
-        .context("taking os.hide.Update1 on the system bus")?;
-    say("serving os.hide.Update1");
-    std::future::pending::<()>().await;
-    Ok(())
+}
+
+/// Whether the bus's socket is not there, or nothing listens on it yet.
+fn no_bus_yet(error: &zbus::Error) -> bool {
+    let (zbus::Error::Connection(io, _) | zbus::Error::InputOutput(io)) = error else {
+        return false;
+    };
+    matches!(
+        io.kind(),
+        ErrorKind::NotFound | ErrorKind::ConnectionRefused
+    )
 }
 
 struct Update1 {
@@ -362,4 +387,31 @@ async fn authorize(connection: &Connection, header: &Header<'_>, action: &str) -
 
 fn say(line: &str) {
     eprintln!("hideupd: {line}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_or_deaf_socket_is_waited_for() {
+        let path = std::env::temp_dir().join(format!("hide-bus-{}", std::process::id()));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let refused = || {
+            let address = format!("unix:path={}", path.display());
+            runtime.block_on(async {
+                let builder = zbus::connection::Builder::address(address.as_str())?;
+                builder.build().await
+            })
+        };
+        assert!(no_bus_yet(&refused().unwrap_err()));
+        // The socket's file, and nobody listening on it.
+        drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        assert!(no_bus_yet(&refused().unwrap_err()));
+        let _ = std::fs::remove_file(&path);
+        assert!(!no_bus_yet(&zbus::Error::NameTaken));
+    }
 }
