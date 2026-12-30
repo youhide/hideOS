@@ -2352,7 +2352,7 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         // helper checks it through PAM.
         let before = guest.output().len();
         guest.type_line(&format!(
-            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$? ${{a}}end'"
+            "su {DEV_USER} -c 'pkexec /usr/bin/true; a=pk; print ${{a}}exit$?'; a=pk; print ${{a}}end"
         ))?;
         let asked = guest.wait_for_after(before, "Password", minute);
         if asked {
@@ -2360,6 +2360,9 @@ fn desktop_test(args: &[String]) -> Result<(), String> {
         }
         guest.wait_for_after(before, "pkend", minute);
         let out = guest.output().get(before..).unwrap_or("").to_owned();
+        // Both have changed the terminal's settings, and what is typed
+        // while the shell takes it back can lose its beginning.
+        guest.shell()?;
         check(
             "polkit asks an administrator's password, and takes it",
             asked && out.contains("pkexit0"),
