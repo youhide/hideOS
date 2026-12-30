@@ -69,7 +69,7 @@ the processor, and a boot of the Workstation takes many times as long.
 ```sh
 cargo xtask image                          # hideOS Minimal
 cargo xtask image --edition workstation    # hideOS Workstation
-cargo xtask image --arch aarch64           # not built yet; see ROADMAP H1
+cargo xtask image --arch aarch64           # on an arm64 machine; see below
 ```
 
 This runs hideforge, built in release mode, inside the builder, and asks it

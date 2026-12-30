@@ -242,10 +242,11 @@ installer adds and each update brings along. aarch64 remains.
       every finished package in a registry (`.github/workflows/build.yml`,
       docs/HIDEFORGE.md). Not on a rented server, which costs money, and not
       by emulation, which takes days for the compilers alone.
-  - [ ] The toolchain, built there.
-  - [ ] Minimal, booting in QEMU. Its kernel boots there, cross-compiled
-        from the recipe's configuration with a small init, on a machine
-        whose only console is virtio's.
+  - [x] The toolchain, built there.
+  - [x] Minimal, booting in QEMU: installed, updated and rolled back, power
+        cuts included, with extensions, a registry and an encrypted disk —
+        nine of `cargo xtask`'s tests, run by the same workflow. Without
+        Secure Boot: there is no such firmware for aarch64 in the builder.
   - [ ] Minimal in hideCore on an Apple silicon Mac: the console is `hvc0`.
   - [ ] Workstation, its installer, and the build tree NVIDIA's modules
         need, which the kernel's recipe keeps for x86_64 only.
