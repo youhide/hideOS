@@ -182,6 +182,7 @@ jobs:
           if [ "$WHAT" = workstation ]; then
             try desktop-test desktop-test
             try host-install-test host-install-test
+            try setup-test setup-test
           else
             try boot-from-memory boot --test
             try install install
