@@ -2892,6 +2892,10 @@ fn console_test(args: &[String]) -> Result<(), String> {
     let _ = fs::remove_file(&socket);
 
     println!("boot 2: with a serial port, looking for what was typed");
+    // Another machine to the firmware: with other devices in it the disk has
+    // another address, and what it wrote down of the last one would send it
+    // to the network and to its own shell first.
+    fresh_firmware_variables(&dir);
     let mut guest = Guest::boot_with(arch, &dir, &disk, false, None)?;
     if !guest.wait_for("reached target default", arch.timeout) {
         return Err(format!("the disk did not boot:\n{}", guest.output()));
